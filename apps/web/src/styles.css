@@ -73,6 +73,7 @@ input { font: inherit; color: inherit; }
   transition: background 120ms, border-color 120ms, color 120ms, box-shadow 120ms;
 }
 .ctl:hover { background: var(--surface-glass-2); }
+.ctl.is-open { border-color: color-mix(in oklab, var(--accent) 55%, var(--border)); background: var(--surface-glass-2); }
 .ctl:focus-visible, .ctl:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ctl:disabled { opacity: 0.5; pointer-events: none; }
 .ctl-sm { height: 30px; padding: 0 10px; font-size: 13px; }

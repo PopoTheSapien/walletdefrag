@@ -4,6 +4,7 @@ import { diffPeriods, periodLabel, periodOf, planVsActual, projectPeriod, runway
 import { LOCALE, fmtMoney } from "../lib/format";
 import { Popover, cx } from "./ui";
 import { Plus } from "lucide-react";
+import { OneOffForm } from "./OneOffForm";
 import { useStore } from "../store/useStore";
 
 interface Node { id: string; name: string; value: number; hue: number | null; y0: number; y1: number; itemId?: string; neg?: boolean; carry?: boolean; actual?: number }
@@ -34,6 +35,12 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   const scrollRef = useRef<HTMLDivElement>(null);
   const setFlowWindow = useStore((s) => s.setFlowWindow);
   const startOneOff = useStore((s) => s.startOneOff);
+  const cancelDraft = useStore((s) => s.cancelDraft);
+  const quick = useStore((s) => s.quick);
+  // One quick one-off at a time; closing it without adding drops the draft, as a calendar's quick event does.
+  const openOneOff = (p: PeriodKey) => { startOneOff(p, "expense"); setMenuFor(p); };
+  const closeOneOff = () => { if (useStore.getState().quick) cancelDraft(); setMenuFor(null); };
+  useEffect(() => { if (!quick) setMenuFor(null); }, [quick]);
   // Centred in the free part of the pane; never starting under the cards. Scrolling then slides it under them.
   const totalW = periods.length * SEG_W;
   const leftPad = Math.max(coverLeft, Math.floor((width - totalW) / 2));
@@ -247,19 +254,15 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       </svg>
       {model.flows.filter((f) => f.p === period || f.p === hoverMonth || f.p === menuFor).map((f) => (
         <div key={`add-${f.p}`} className="absolute" style={{ left: f.x0 + SEG_W - 118, top: 6, animation: "fade-in 160ms" }}>
-          <Popover open={menuFor === f.p} onClose={() => setMenuFor(null)} align="end" width={168}
+          <Popover open={menuFor === f.p} onClose={closeOneOff} align="end" width={348}
             trigger={
-              <button type="button" className="ctl ctl-sm flex items-center gap-1 text-xs whitespace-nowrap" onClick={() => setMenuFor(menuFor === f.p ? null : f.p)}
+              <button type="button" className={cx("ctl ctl-sm flex items-center gap-1 text-xs whitespace-nowrap", menuFor === f.p && "is-open")}
+                onClick={() => (menuFor === f.p ? closeOneOff() : openOneOff(f.p))}
                 title={`Add a one-off in ${periodLabel(f.p, LOCALE)}`} aria-expanded={menuFor === f.p} data-testid="flow-one-off">
-                <Plus size={13} className="text-muted" />One-off
+                <Plus size={13} className={menuFor === f.p ? "text-accent" : "text-muted"} />One-off
               </button>
             }>
-            <button type="button" className="menu-item" onClick={() => { setMenuFor(null); startOneOff(f.p, "expense"); }} data-testid="one-off-expense">
-              <i className="inline-block w-2 h-2 rounded-[2px] bg-neg" />Expense
-            </button>
-            <button type="button" className="menu-item" onClick={() => { setMenuFor(null); startOneOff(f.p, "income"); }} data-testid="one-off-income">
-              <i className="inline-block w-2 h-2 rounded-[2px] bg-pos" />Income
-            </button>
+            <OneOffForm onDone={() => setMenuFor(null)} />
           </Popover>
         </div>
       ))}

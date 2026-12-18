@@ -43,7 +43,8 @@ export function ItemList() {
   const cancelDraft = useStore((s) => s.cancelDraft);
   const setItemEnabled = useStore((s) => s.setItemEnabled);
   const editingId = useStore((s) => s.editingId);
-  const draftKind = useStore((s) => s.draft?.kind ?? null);
+  // A quick one-off is typed in the flow, so the cards leave it alone.
+  const draftKind = useStore((s) => (s.quick ? null : s.draft?.kind ?? null));
   const setHover = useStore((s) => s.setHover);
   const [open, setOpen] = useState<Record<Kind, boolean>>({ income: true, expense: true });
   // The group being edited or added to is always open.

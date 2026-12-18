@@ -198,17 +198,38 @@ test("hovering a flow stream shows a readout with its amount and share", async (
   await expect(readout).toHaveCount(0);
 });
 
-test("a one-off income from the flow opens the income editor set to once", async ({ page }) => {
+test("a one-off from the flow is added right there in a quick form", async ({ page }) => {
   await freshApp(page);
   await addItem(page, "Salary", "30000");
   await page.getByRole("button", { name: "Flow", exact: true }).click();
   await page.getByTestId("flow-one-off").first().click();
+  const form = page.getByTestId("one-off-form");
+  await expect(form).toBeVisible();
+  // The card's editor stays shut: the one-off is typed where it was asked for.
+  await expect(page.getByTestId("item-form")).toHaveCount(0);
   await page.getByTestId("one-off-income").click();
-  const form = page.getByTestId("group-income").getByTestId("item-form");
+  await page.getByTestId("amount").fill("5000");
+  await page.getByTestId("name").fill("Bonus");
+  await page.getByTestId("save").click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId("group-income").getByTestId("item-row").filter({ hasText: "Bonus" })).toContainText("Once");
+  // Closing without adding leaves nothing behind.
+  await page.getByTestId("flow-one-off").first().click();
+  await page.getByTestId("amount").fill("777");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("one-off-form")).toHaveCount(0);
+  await expect(page.getByTestId("item-row")).toHaveCount(2);
+});
+
+test("more options moves the one-off into the full editor", async ({ page }) => {
+  await freshApp(page);
+  await addItem(page, "Salary", "30000");
+  await page.getByRole("button", { name: "Flow", exact: true }).click();
+  await page.getByTestId("flow-one-off").first().click();
+  await page.getByTestId("amount").fill("1200");
+  await page.getByTestId("one-off-more").click();
+  const form = page.getByTestId("group-expense").getByTestId("item-form");
   await expect(form).toBeVisible();
   await expect(form).toContainText("Once");
-  await page.getByTestId("name").fill("Bonus");
-  await page.getByTestId("amount").fill("5000");
-  await page.getByTestId("save").click();
-  await expect(page.getByTestId("group-income").getByTestId("item-row").filter({ hasText: "Bonus" })).toContainText("Once");
+  await expect(page.getByTestId("amount")).toHaveValue(/1[ ,]?200/);
 });

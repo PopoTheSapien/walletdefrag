@@ -65,15 +65,15 @@ export function RunwayLine({ project }: { project: Project }) {
     <div className="flex items-center gap-2 text-xs whitespace-nowrap" data-testid="runway">
       <span className="text-muted">Start</span>
       {editing ? (
-        <MoneyInput autoFocus className="!h-[26px] w-36 text-[12px]" currency={code} value={text} onChange={setText}
+        <MoneyInput autoFocus className="!h-[32px] w-40 text-[14px]" currency={code} value={text} onChange={setText}
           onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }} data-testid="starting-balance-input" />
       ) : (
-        <button type="button" className="ctl ctl-sm ctl-ghost tnum font-medium -mx-1 !h-[26px]" onClick={() => { setText(minorToText(opening, code)); setEditing(true); }} data-testid="starting-balance" title="Change the starting balance">
+        <button type="button" className="ctl ctl-sm ctl-ghost tnum text-[15px] font-semibold -mx-1 !h-[32px]" onClick={() => { setText(minorToText(opening, code)); setEditing(true); }} data-testid="starting-balance" title="Change the starting balance">
           {fmtMoney(opening, code, { compact: true })}
         </button>
       )}
       <span className="text-muted">·</span>
-      <span className={cx("tnum font-medium", verdict.tone === "pos" && "text-pos", verdict.tone === "neg" && "text-neg", verdict.tone === "muted" && "text-muted")} data-testid="runway-verdict">{verdict.text}</span>
+      <span className={cx("tnum text-[14px] font-semibold", verdict.tone === "pos" && "text-pos", verdict.tone === "neg" && "text-neg", verdict.tone === "muted" && "text-muted")} data-testid="runway-verdict">{verdict.text}</span>
     </div>
   );
 }
@@ -169,21 +169,21 @@ export function Timeline() {
   return (
     <div className="shrink-0 px-6 pt-3 pb-1 flex flex-col gap-1" data-testid="timeline">
       {/* The one line of figures: the month in view and the runway. */}
-      <div className="flex items-center gap-x-2.5 gap-y-0 flex-wrap min-h-7">
+      <div className="flex items-center gap-x-3 gap-y-0 flex-wrap min-h-9">
         <div className="flex items-center gap-0.5 shrink-0 -ml-1">
           <IconButton size="sm" label="Previous month" onClick={() => setPeriod(addPeriods(period, -1))} data-testid="prev-period"><ChevronLeft size={16} /></IconButton>
           <IconButton size="sm" label="Next month" onClick={() => setPeriod(addPeriods(period, 1))} data-testid="next-period"><ChevronRight size={16} /></IconButton>
           {period !== now && <Button size="sm" variant="ghost" onClick={() => setPeriod(now)}>Today</Button>}
         </div>
-        <div className={cx("flex items-baseline gap-3 text-xs tnum whitespace-nowrap", peek && peek !== period && "opacity-80")}>
-          <span className="font-semibold text-ink text-sm" data-testid="period-title">{periodLabel(shownPeriod, LOCALE)}</span>
+        <div className={cx("flex items-baseline gap-4 text-xs tnum whitespace-nowrap", peek && peek !== period && "opacity-80")}>
+          <span className="font-semibold text-ink text-base" data-testid="period-title">{periodLabel(shownPeriod, LOCALE)}</span>
           {sel && (
             <span className="text-muted" data-testid="summary">
-              in <span className="text-ink">{fmtMoney(sel.proj.income, code, { compact: true })}</span> · out <span className="text-ink">{fmtMoney(sel.proj.expense, code, { compact: true })}</span> ·{" "}
-              <span className={cx("font-semibold", sel.proj.surplus < 0 ? "text-neg" : "text-pos")} data-testid="period-surplus">{sel.proj.surplus < 0 ? "short" : "free"} {fmtMoney(Math.abs(sel.proj.surplus), code, { compact: true })}</span>
+              in <span className="text-ink text-[15px] font-semibold">{fmtMoney(sel.proj.income, code, { compact: true })}</span> · out <span className="text-ink text-[15px] font-semibold">{fmtMoney(sel.proj.expense, code, { compact: true })}</span> ·{" "}
+              <span className={cx(sel.proj.surplus < 0 ? "text-neg" : "text-pos")} data-testid="period-surplus">{sel.proj.surplus < 0 ? "short" : "free"} <span className="text-[15px] font-semibold">{fmtMoney(Math.abs(sel.proj.surplus), code, { compact: true })}</span></span>
             </span>
           )}
-          {balance !== undefined && <span className={cx(balance < 0 ? "text-neg" : "text-muted")} data-testid="period-balance">balance <span className={balance < 0 ? "" : "text-ink"}>{fmtMoney(balance, code, { compact: true })}</span></span>}
+          {balance !== undefined && <span className={cx(balance < 0 ? "text-neg" : "text-muted")} data-testid="period-balance">balance <span className={cx("text-[15px] font-semibold", balance >= 0 && "text-ink")}>{fmtMoney(balance, code, { compact: true })}</span></span>}
           {pva && pva.actual.count > 0 && (
             <span className="text-muted" data-testid="summary-actual">
               so far out {fmtMoney(pva.actual.expense, code, { compact: true })}{pva.actual.expense > pva.plan.expense && pva.plan.expense > 0 && <span className="text-neg"> · over plan</span>}

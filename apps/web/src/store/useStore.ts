@@ -32,6 +32,8 @@ interface State {
   section: Section;
   panel: Panel;
   draft: ItemDraft | null;
+  /** The draft is a quick one-off being typed in the flow's popover, not in the card's editor. */
+  quick: boolean;
   editingId: string | null;
   hoverItemId: string | null;
 
@@ -60,8 +62,10 @@ interface State {
   setHover: (id: string | null) => void;
 
   startNew: (preset?: QuickAdd, kind?: Kind) => void;
-  /** A once-off item landing in the given month: the editor opens with frequency "once" and that date. */
+  /** A once-off item landing in the given month: a quick draft with frequency "once" and a date in that month. */
   startOneOff: (period: PeriodKey, kind: Kind) => void;
+  /** Move the quick draft into the full editor in its card. */
+  expandDraft: () => void;
   startEdit: (itemId: string) => void;
   setDraft: (patch: Partial<ItemDraft> | ((d: ItemDraft) => ItemDraft)) => void;
   cancelDraft: () => void;
@@ -143,6 +147,7 @@ export const useStore = create<State>()((set, get) => {
     section: "plan",
     panel: "items",
     draft: null,
+    quick: false,
     editingId: null,
     hoverItemId: null,
     transactions: [],
@@ -226,21 +231,23 @@ export const useStore = create<State>()((set, get) => {
       const project = active();
       const today = todayISO();
       const draft = preset && project ? draftFromQuickAdd(preset, project.categories, today) : emptyDraft(today, kind ?? "expense");
-      set({ draft, editingId: null, panel: "form", section: "plan", view: get().view === "both" ? "both" : draft.kind });
+      set({ draft, quick: false, editingId: null, panel: "form", section: "plan", view: get().view === "both" ? "both" : draft.kind });
     },
 
     startOneOff: (period, kind) => {
       const today = todayISO();
       const date = periodOf(today) === period ? today : `${period}-15`;
       const draft: ItemDraft = { ...emptyDraft(today, kind), frequency: "once", start: date };
-      set({ draft, editingId: null, panel: "form", section: "plan", period, view: get().view === "both" ? "both" : kind });
+      set({ draft, quick: true, editingId: null, section: "plan", period, view: get().view === "both" ? "both" : kind });
     },
+
+    expandDraft: () => { if (get().draft) set({ quick: false, panel: "form", section: "plan" }); },
 
     startEdit: (itemId) => {
       const project = active();
       const item = project?.items.find((i) => i.id === itemId);
       if (!project || !item) return;
-      set({ draft: draftFromItem(item, project.categories, project.currency), editingId: itemId, panel: "form", section: "plan", view: get().view === "both" ? "both" : item.kind });
+      set({ draft: draftFromItem(item, project.categories, project.currency), quick: false, editingId: itemId, panel: "form", section: "plan", view: get().view === "both" ? "both" : item.kind });
     },
 
     setDraft: (patch) => {
@@ -250,7 +257,7 @@ export const useStore = create<State>()((set, get) => {
       set({ draft: next, view: get().view === "both" ? "both" : next.kind });
     },
 
-    cancelDraft: () => set({ draft: null, editingId: null, panel: "items" }),
+    cancelDraft: () => set({ draft: null, quick: false, editingId: null, panel: "items" }),
 
     saveDraft: () => {
       const { draft } = get();
@@ -275,7 +282,7 @@ export const useStore = create<State>()((set, get) => {
         categories: newCat ? [...p.categories, newCat] : p.categories,
         items: p.items.some((i) => i.id === item.id) ? p.items.map((i) => (i.id === item.id ? item : i)) : [...p.items, item],
       }));
-      set({ draft: null, editingId: null, panel: "items" });
+      set({ draft: null, quick: false, editingId: null, panel: "items" });
       return { ok: true, problems: {} };
     },
 
