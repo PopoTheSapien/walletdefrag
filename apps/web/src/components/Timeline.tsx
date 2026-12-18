@@ -170,10 +170,12 @@ export function Timeline() {
             const rx = Math.min(3, barW / 2);
             return (
               <g key={p} data-testid="mini-square" data-period={p} aria-pressed={selected} role="button" style={{ cursor: "pointer" }} opacity={future && !selected ? 0.9 : 1}>
+                {/* The whole column takes the click, not just the bars. */}
+                <rect x={x - GAP / 2} y={TOP - 6} width={colW + GAP} height={CHART_H + LABEL_H + 12} fill="transparent" />
                 {peeked && <rect x={x - 2} y={TOP - 4} width={colW + 4} height={CHART_H + 8} rx={6} fill="var(--accent)" opacity={0.06} />}
-                {inH > 0 && <rect x={x} y={yUp} width={barW} height={inH} rx={rx} fill="var(--pos)" opacity={0.7} style={{ transition: "y 200ms, height 200ms" }} />}
-                {outH > 0 && <rect x={xOut} y={yDn} width={barW} height={outH} rx={rx} fill="var(--neg)" opacity={0.6} style={{ transition: "y 200ms, height 200ms" }} />}
-                {deficit && <rect x={xOut} y={yDn - 4.5} width={barW} height={2.5} rx={1.25} fill="var(--neg)" />}
+                {inH > 0 && <rect x={x} y={yUp} width={barW} height={inH} rx={rx} fill="var(--pos)" opacity={0.42} style={{ transition: "y 200ms, height 200ms" }} />}
+                {outH > 0 && <rect x={xOut} y={yDn} width={barW} height={outH} rx={rx} fill="var(--neg)" opacity={0.36} style={{ transition: "y 200ms, height 200ms" }} />}
+                {deficit && <rect x={xOut} y={yDn - 4.5} width={barW} height={2.5} rx={1.25} fill="var(--neg)" opacity={0.7} />}
                 {runsOut && <rect x={x - 1} y={TOP - 3} width={colW + 2} height={CHART_H + 6} rx={6} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="3 3" />}
                 {(showYear || showMonths) && (
                   <text x={x + colW / 2} y={TOP + CHART_H + 14} textAnchor="middle" fontSize={10} fontWeight={showYear || selected ? 600 : 400}
