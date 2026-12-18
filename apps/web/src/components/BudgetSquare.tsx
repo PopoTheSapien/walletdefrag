@@ -75,7 +75,7 @@ export function BudgetSquare({ project, proj, view, size, period, highlightId, o
             </div>
             <div className="tnum text-muted mt-0.5">
               <span className="font-semibold text-ink">{fmtMoney(hover.value, code, { compact: true })}</span>
-              {total > 0 && <span> · {Math.round((hover.value / total) * 100)}% of what {comesIn(hover) ? "comes in" : "goes out"}</span>}
+              {total > 0 && <span> · {Math.round((hover.value / total) * 100)}%</span>}
               {spent !== null && r !== null && <span className={r > 1 ? "text-neg" : ""}> · {d.type === "free" ? "unplanned" : "so far"} {fmtMoney(spent, code, { compact: true })}</span>}
             </div>
           </div>

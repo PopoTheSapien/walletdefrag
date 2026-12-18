@@ -283,7 +283,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
             ) : (
               <div className="tnum text-muted mt-0.5">
                 <span className={cx("font-semibold", n.neg ? "text-neg" : "text-ink")}>{fmtMoney(n.value, code, { compact: true })}</span>
-                {pct !== null && <span> · {pct}% of what {inflow ? "comes in" : "goes out"}</span>}
+                {pct !== null && <span> · {pct}%</span>}
                 {n.actual !== undefined && <span> · so far {fmtMoney(n.actual, code, { compact: true })}</span>}
               </div>
             )}
