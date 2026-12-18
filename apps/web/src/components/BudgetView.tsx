@@ -90,7 +90,7 @@ export function BudgetView() {
   if (!project || !proj || !pva) return null;
   const empty = style === "square" && view === "income" ? proj.income === 0 : proj.expense === 0 && proj.income === 0;
   const hint = style === "grid" ? "The grid is this month's income in 100 cells. Spending claims cells in its category's colour; hollow cells are free."
-    : style === "flow" ? "Time runs left to right. Income rains in from the top, spending drains out at the bottom, and what is carried forward runs through the middle into the next month. Sizes are on a log scale. Scroll sideways."
+    : style === "flow" ? "Every month side by side; what is carried forward runs along the bottom into the next month. Heights are on a log scale. Click a chip to hide or show a stream. Scroll sideways."
     : view === "expense" ? "The square is this month's income. Blocks are what goes out; the dashed block is what is left." : view === "income" ? "The square is this month's income, by source." : "Top: where the month's money comes from. Bottom: where it goes, with what is left.";
   const highlightId = draft ? draft.id ?? DRAFT_ID : hoverItemId;
 

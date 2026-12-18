@@ -35,6 +35,7 @@ export function projectPeriod(project: Project, period: PeriodKey): PeriodProjec
   const cat = new Map<string, CategoryAmount>();
   let income = 0, expense = 0;
   for (const it of project.items) {
+    if (it.enabled === false) continue;
     const n = occurrencesInPeriod(it.schedule, period);
     if (n === 0) continue;
     const amount = it.amount * n;

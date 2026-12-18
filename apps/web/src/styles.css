@@ -86,6 +86,13 @@ input { font: inherit; color: inherit; }
 .ctl-input input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; height: 100%; padding: 0; }
 .ctl-input.is-error { border-color: var(--neg); }
 
+.switch { position: relative; display: inline-flex; align-items: center; width: 30px; height: 18px; border-radius: 9px; background: color-mix(in oklab, var(--muted) 35%, transparent); border: 1px solid var(--border); transition: background 150ms, border-color 150ms; flex: none; }
+.switch-knob { position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px oklch(0 0 0 / 0.25); transition: transform 150ms cubic-bezier(.2,0,0,1); }
+.switch.is-on { background: var(--accent); border-color: var(--accent); }
+.switch.is-on .switch-knob { transform: translateX(12px); background: var(--accent-ink); }
+.switch-sm { width: 26px; height: 16px; } .switch-sm .switch-knob { width: 10px; height: 10px; } .switch-sm.is-on .switch-knob { transform: translateX(10px); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius); background: color-mix(in oklab, var(--surface-2) 55%, transparent); border: 1px solid var(--border); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
 .seg-item { height: 28px; padding: 0 12px; border-radius: calc(var(--radius) - 3px); font-size: 13px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; transition: background 120ms, color 120ms; }
 .seg-item:hover { color: var(--ink); }

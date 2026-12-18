@@ -82,3 +82,14 @@ describe("compare", () => {
     expect(c.categories.find((r) => r.name === "Housing")).toEqual({ name: "Housing", kind: "expense", a: 1200000, b: 950000, delta: -250000 });
   });
 });
+
+test("an item switched off leaves the projection but stays in the project", () => {
+  const p = createProject("x", "ZAR");
+  const cat = p.categories.find((c) => c.kind === "expense")!;
+  p.items.push({ id: "a", kind: "expense", name: "Gym", categoryId: cat.id, amount: 50000, schedule: { frequency: "monthly", start: "2026-01-01", end: null }, splits: [] });
+  p.items.push({ id: "b", kind: "expense", name: "Rent", categoryId: cat.id, amount: 900000, schedule: { frequency: "monthly", start: "2026-01-01", end: null }, splits: [], enabled: false });
+  const proj = projectPeriod(p, "2026-03");
+  expect(proj.expense).toBe(50000);
+  expect(proj.items.map((i) => i.itemId)).toEqual(["a"]);
+  expect(p.items).toHaveLength(2);
+});

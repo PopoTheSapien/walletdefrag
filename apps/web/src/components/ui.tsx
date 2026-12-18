@@ -74,6 +74,17 @@ export function MoneyInput({ value, onChange, currency, error, className, ...res
   );
 }
 
+/* ---------- Switch ---------- */
+export function Switch({ on, onChange, label, size = "md", className, ...rest }: { on: boolean; onChange: (on: boolean) => void; label: string; size?: "md" | "sm"; className?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange">) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} title={label} {...rest}
+      onClick={(e) => { e.stopPropagation(); onChange(!on); }}
+      className={cx("switch", size === "sm" && "switch-sm", on && "is-on", className)}>
+      <span className="switch-knob" />
+    </button>
+  );
+}
+
 /* ---------- Segmented ---------- */
 
 export function Segmented<T extends string>({ options, value, onChange, size = "md", className }: {

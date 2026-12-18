@@ -163,3 +163,19 @@ test("both view, the runway from a starting balance, and the filmstrip timeline"
   await expect(title).not.toHaveText(before!);
   await expect(page.locator(`[data-testid="mini-square"][data-period="${target}"]`)).toHaveAttribute("aria-pressed", "true");
 });
+
+test("switch an item off and it leaves the square but stays in the card", async ({ page }) => {
+  await freshApp(page);
+  await addItem(page, "Salary", "30000");
+  await addItem(page, "Rent", "12000");
+  await addItem(page, "Groceries", "6000");
+  await expect(page.locator('[data-testid="block"][data-type="item"][data-name="Groceries"]')).toBeVisible();
+  const row = page.getByTestId("group-expense").getByTestId("item-row").filter({ hasText: "Groceries" });
+  await row.getByTestId("item-switch").click();
+  await expect(page.locator('[data-testid="block"][data-type="item"][data-name="Groceries"]')).toHaveCount(0);
+  await expect(row).toContainText("Off");
+  await expect(page.getByTestId("group-expense")).toContainText("1 off");
+  // Still editable, and one click brings it back.
+  await row.getByTestId("item-switch").click();
+  await expect(page.locator('[data-testid="block"][data-type="item"][data-name="Groceries"]')).toBeVisible();
+});

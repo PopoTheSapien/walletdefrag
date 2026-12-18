@@ -29,6 +29,8 @@ interface State {
   style: ViewStyle;
   /** Months on screen in the flow view, for the view finder. */
   flowWindow: { from: PeriodKey; to: PeriodKey } | null;
+  /** Streams hidden in the flow view: "s:<itemId>", "c:<categoryId>" or "carry". */
+  hiddenFlow: Set<string>;
   section: Section;
   panel: Panel;
   draft: ItemDraft | null;
@@ -54,6 +56,8 @@ interface State {
   setView: (v: View) => void;
   setStyle: (s: ViewStyle) => void;
   setFlowWindow: (w: { from: PeriodKey; to: PeriodKey } | null) => void;
+  toggleHiddenFlow: (key: string) => void;
+  showAllFlow: () => void;
   setStartingBalance: (minor: number) => void;
   setSection: (s: Section) => void;
   setPanel: (p: Panel) => void;
@@ -65,6 +69,7 @@ interface State {
   cancelDraft: () => void;
   saveDraft: () => { ok: boolean; problems: Problems };
   deleteItem: (itemId: string) => void;
+  setItemEnabled: (itemId: string, on: boolean) => void;
   addCategory: (name: string, kind: Kind) => Category;
 
   addAccount: (name: string, type: AccountType, openingBalance: number, openingDate: ISODate) => Account;
@@ -132,6 +137,7 @@ export const useStore = create<State>()((set, get) => {
     view: "expense",
     style: "square",
     flowWindow: null,
+    hiddenFlow: new Set<string>(),
     section: "plan",
     panel: "items",
     draft: null,
@@ -208,6 +214,8 @@ export const useStore = create<State>()((set, get) => {
     setPeriod: (period) => set({ period }),
     setView: (view) => set({ view }),
     setStyle: (style) => set({ style, flowWindow: style === "flow" ? get().flowWindow : null }),
+    toggleHiddenFlow: (key) => set((s) => { const next = new Set(s.hiddenFlow); if (next.has(key)) next.delete(key); else next.add(key); return { hiddenFlow: next }; }),
+    showAllFlow: () => set({ hiddenFlow: new Set() }),
     setFlowWindow: (flowWindow) => { const cur = get().flowWindow; if (cur?.from !== flowWindow?.from || cur?.to !== flowWindow?.to) set({ flowWindow }); },
     setStartingBalance: (minor) => { const p = active(); if (p) mutate(p.id, (x) => ({ ...x, startingBalance: minor })); },
     setSection: (section) => set({ section }),
@@ -262,6 +270,11 @@ export const useStore = create<State>()((set, get) => {
       }));
       set({ draft: null, editingId: null, panel: "items" });
       return { ok: true, problems: {} };
+    },
+
+    setItemEnabled: (itemId, on) => {
+      const id = get().activeId; if (!id) return;
+      mutate(id, (p) => ({ ...p, items: p.items.map((i) => (i.id === itemId ? { ...i, enabled: on ? undefined : false } : i)) }));
     },
 
     deleteItem: (itemId) => {

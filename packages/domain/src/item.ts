@@ -21,7 +21,11 @@ export interface Item {
   schedule: Schedule;
   splits: Split[];
   note?: string;
+  /** False takes the item out of every projection without deleting it (a what-if switch). Missing means on. */
+  enabled?: boolean;
 }
+
+export const isOn = (it: { enabled?: boolean }): boolean => it.enabled !== false;
 
 export function splitTotal(splits: Split[] | undefined): Money {
   if (!splits) return 0;

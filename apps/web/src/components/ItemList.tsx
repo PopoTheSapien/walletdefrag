@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { ChevronDown, Pencil, Plus } from "lucide-react";
-import { frequencyLabel, monthlyEquivalent, sortBy, todayISO, type Item, type Kind } from "@walletdefrag/domain";
+import { frequencyLabel, isOn, monthlyEquivalent, sortBy, todayISO, type Item, type Kind } from "@walletdefrag/domain";
 import { firstOfMonth } from "../store/draft";
 import { fmtDate, fmtMoney } from "../lib/format";
 import { useActiveProject, useStore } from "../store/useStore";
-import { IconButton, cx } from "./ui";
+import { IconButton, Switch, cx } from "./ui";
 import { ItemEditor, Swatch } from "./ItemForm";
 
 interface Row { item: Item; category: string; hue: number; monthly: number }
@@ -41,6 +41,7 @@ export function ItemList() {
   const startEdit = useStore((s) => s.startEdit);
   const startNew = useStore((s) => s.startNew);
   const cancelDraft = useStore((s) => s.cancelDraft);
+  const setItemEnabled = useStore((s) => s.setItemEnabled);
   const editingId = useStore((s) => s.editingId);
   const draftKind = useStore((s) => s.draft?.kind ?? null);
   const setHover = useStore((s) => s.setHover);
@@ -53,9 +54,9 @@ export function ItemList() {
   const code = project.currency;
   const rows: Row[] = project.items.map((item) => {
     const c = project.categories.find((x) => x.id === item.categoryId);
-    return { item, category: c?.name ?? "—", hue: c?.hue ?? 230, monthly: monthlyEquivalent(item.amount, item.schedule.frequency) };
+    return { item, category: c?.name ?? "—", hue: c?.hue ?? 230, monthly: isOn(item) ? monthlyEquivalent(item.amount, item.schedule.frequency) : 0 };
   });
-  const group = (kind: Kind) => sortBy(rows.filter((r) => r.item.kind === kind), (r) => r.monthly, "desc");
+  const group = (kind: Kind) => sortBy(rows.filter((r) => r.item.kind === kind), (r) => (isOn(r.item) ? r.monthly : -monthlyEquivalent(r.item.amount, r.item.schedule.frequency)), "desc");
   const incomeRows = group("income"), expenseRows = group("expense");
   const incomeM = incomeRows.reduce((t, r) => t + r.monthly, 0);
   const expenseM = expenseRows.reduce((t, r) => t + r.monthly, 0);
@@ -79,7 +80,7 @@ export function ItemList() {
               <Ring segments={list.map((r) => ({ share: total > 0 ? r.monthly / total : 0, hue: r.hue }))} size={36} width={5} />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium leading-tight">{title}</span>
-                <span className="block text-xs text-muted">{list.length === 0 ? `Nothing yet` : `${list.length} item${list.length === 1 ? "" : "s"}`}</span>
+                <span className="block text-xs text-muted">{list.length === 0 ? `Nothing yet` : `${list.length} item${list.length === 1 ? "" : "s"}${list.some((r) => !isOn(r.item)) ? ` · ${list.filter((r) => !isOn(r.item)).length} off` : ""}`}</span>
               </span>
               <span className={cx("tnum text-right leading-tight", kind === "income" ? "text-pos" : "text-neg")}>
                 <span className="block font-medium">{fmtMoney(total, code, { compact: true })}</span>
@@ -97,17 +98,19 @@ export function ItemList() {
               {list.map((r) => {
                 const share = total > 0 ? r.monthly / total : 0;
                 const s = r.item.schedule;
+                const on = isOn(r.item);
                 if (editingId === r.item.id) return <li key={r.item.id} className="border-t border-[color:var(--glass-line)] first:border-t-0"><ItemEditor /></li>;
                 return (
                   <li key={r.item.id}>
                     <button type="button" data-testid="item-row"
-                      className="group w-full grid grid-cols-[12px_minmax(0,1fr)_auto_7.5rem] items-center gap-3 px-4 h-10 text-left glass-row border-t border-[color:var(--glass-line)] first:border-t-0"
+                      className={cx("group w-full grid grid-cols-[12px_minmax(0,1fr)_auto_6.5rem_auto] items-center gap-3 px-4 h-10 text-left glass-row border-t border-[color:var(--glass-line)] first:border-t-0", !on && "opacity-60")}
                       title="Click to edit"
                       onClick={() => startEdit(r.item.id)} onMouseEnter={() => setHover(r.item.id)} onMouseLeave={() => setHover(null)}>
-                      <Swatch hue={r.hue} />
-                      <span className="truncate text-[13px] font-medium">{r.item.name}</span>
-                      <span className="text-xs text-muted truncate inline-flex items-center gap-1.5">{scheduleLabel(s)}<Pencil size={12} className="opacity-0 group-hover:opacity-70 transition-opacity" /></span>
-                      <span className={cx("tnum text-[13px] text-right", kind === "income" && "text-pos")}>{fmtMoney(r.item.amount, code, { compact: true })}</span>
+                      <Swatch hue={r.hue} className={cx(!on && "opacity-40")} />
+                      <span className={cx("truncate text-[13px] font-medium", !on && "line-through decoration-muted/60")}>{r.item.name}</span>
+                      <span className="text-xs text-muted truncate inline-flex items-center gap-1.5">{on ? scheduleLabel(s) : "Off"}<Pencil size={12} className="opacity-0 group-hover:opacity-70 transition-opacity" /></span>
+                      <span className={cx("tnum text-[13px] text-right", kind === "income" && on && "text-pos", !on && "text-muted")}>{fmtMoney(r.item.amount, code, { compact: true })}</span>
+                      <Switch size="sm" on={on} onChange={(v) => setItemEnabled(r.item.id, v)} label={on ? `Switch off ${r.item.name}` : `Switch on ${r.item.name}`} data-testid="item-switch" />
                     </button>
                   </li>
                 );
