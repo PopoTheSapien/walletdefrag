@@ -32,10 +32,11 @@ export function Header() {
       </div>
       <div className="w-px h-5 bg-border" />
       <ProjectMenu />
-      <div className="flex-1 flex items-center justify-center gap-2">
-        {!comparing && <Segmented size="sm" value={style} onChange={setStyle} options={[{ value: "flow", label: "Flow" }, { value: "square", label: "Square" }]} />}
-        {(style === "square" || comparing) && <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }, { value: "both", label: "Both" }]} />}
-      </div>
+      <div className="w-px h-5 bg-border" />
+      {/* Anchored left so the switches sit in the same spot whichever view is up. */}
+      {!comparing && <Segmented size="sm" value={style} onChange={setStyle} options={[{ value: "flow", label: "Flow" }, { value: "square", label: "Square" }]} />}
+      {(style === "square" || comparing) && <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }, { value: "both", label: "Both" }]} />}
+      <div className="flex-1" />
       <Button variant={section === "actuals" ? "primary" : "default"} onClick={() => setSection(section === "actuals" ? "plan" : "actuals")} data-testid="toggle-actuals">
         <Receipt size={16} />
         Actuals

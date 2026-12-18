@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import { Copy } from "lucide-react";
-import { compareProjects, periodLabel, planVsActual, projectPeriod, sortBy, toggleSort, type CompareRow, type PeriodProjection, type PlanVsActual, type Project, type SortSpec } from "@walletdefrag/domain";
+import { type PeriodKey, compareProjects, periodLabel, planVsActual, projectPeriod, sortBy, toggleSort, type CompareRow, type PeriodProjection, type PlanVsActual, type Project, type SortSpec } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { useSize } from "../lib/useSize";
 import type { View } from "../lib/treemap";
 import { DRAFT_ID } from "../store/draft";
 import { useEffectiveProject, useEffectiveTransactions, useProject, useStore } from "../store/useStore";
 import { Segmented, Select, SortHeader, cx } from "./ui";
-import { BudgetSquare } from "./BudgetSquare";
+import { BudgetSquare, SQUARE_PAD } from "./BudgetSquare";
 import { Summary } from "./BudgetView";
 
 type Col = "name" | "kind" | "a" | "b" | "delta";
@@ -44,7 +44,7 @@ export function CompareView() {
     if (v === DUP) setCompareId(duplicateProject(a.id, `${a.name} (what-if)`));
     else setCompareId(v);
   };
-  const box = Math.max(0, Math.min(width / 2 - 16, height - 64));
+  const box = Math.max(0, Math.min(width / 2 - 16 - SQUARE_PAD.x, height - 64 - SQUARE_PAD.top - SQUARE_PAD.bottom));
   const totalOf = (p: PeriodProjection) => (view === "expense" ? Math.max(p.income, p.expense) : view === "income" ? p.income : p.income + Math.max(p.income, p.expense));
   const maxT = Math.max(totalOf(pa), pb ? totalOf(pb) : 0, 1);
   const sizeFor = (p: PeriodProjection) => Math.round(box * Math.sqrt(totalOf(p) / maxT));
@@ -64,9 +64,9 @@ export function CompareView() {
       </div>
       {b && b.currency !== a.currency && <p className="text-xs text-neg">These budgets use different currencies ({a.currency} and {b.currency}); figures are shown as they are, not converted.</p>}
       <div ref={ref} className="flex-1 min-h-0 grid grid-cols-2 gap-8">
-        <Column project={a} proj={pa} size={pa ? sizeFor(pa) : 0} box={box} view={view} highlightId={draft ? draft.id ?? DRAFT_ID : null} onPick={startEdit} actuals={pvaA} />
+        <Column project={a} proj={pa} size={pa ? sizeFor(pa) : 0} box={box} view={view} period={period} highlightId={draft ? draft.id ?? DRAFT_ID : null} onPick={startEdit} actuals={pvaA} />
         {b && pb ? (
-          <Column project={b} proj={pb} size={sizeFor(pb)} box={box} view={view} />
+          <Column project={b} proj={pb} size={sizeFor(pb)} box={box} view={view} period={period} />
         ) : (
           <div className="grid place-items-center text-center text-sm text-muted px-8">
             Pick a second budget above, or duplicate this one and change a few things to see what moves.
@@ -116,8 +116,8 @@ function TotalRow({ label, d, code, invert }: { label: string; d: { a: number; b
   );
 }
 
-function Column({ project, proj, size, box, view, highlightId, onPick, actuals }: {
-  project: Project; proj: PeriodProjection; size: number; box: number; view: View; highlightId?: string | null; onPick?: (id: string) => void; actuals?: PlanVsActual | null;
+function Column({ project, proj, size, box, view, period, highlightId, onPick, actuals }: {
+  project: Project; proj: PeriodProjection; size: number; box: number; view: View; period: PeriodKey; highlightId?: string | null; onPick?: (id: string) => void; actuals?: PlanVsActual | null;
 }) {
   return (
     <div className="flex flex-col gap-3 min-h-0">
@@ -126,9 +126,9 @@ function Column({ project, proj, size, box, view, highlightId, onPick, actuals }
         <Summary proj={proj} code={project.currency} compact actual={actuals?.actual} />
       </div>
       <div className="flex-1 min-h-0 grid place-items-center">
-        <div className="grid place-items-center" style={{ width: box, height: box }}>
+        <div className="grid place-items-center" style={{ width: box + SQUARE_PAD.x, height: box + SQUARE_PAD.top + SQUARE_PAD.bottom }}>
           {size > 8 && (proj.income > 0 || proj.expense > 0) ? (
-            <BudgetSquare project={project} proj={proj} view={view} size={size} highlightId={highlightId} onPick={onPick} actuals={actuals} />
+            <BudgetSquare project={project} proj={proj} view={view} size={size} period={period} highlightId={highlightId} onPick={onPick} actuals={actuals} />
           ) : (
             <div className="text-xs text-muted">Nothing this month</div>
           )}

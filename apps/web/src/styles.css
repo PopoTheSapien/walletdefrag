@@ -146,7 +146,7 @@ table.list tr.row.is-selected td { background: color-mix(in oklab, var(--accent)
 .scroll-x::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--muted) 35%, transparent); border-radius: 3px; }
 .scroll-x::-webkit-scrollbar-track { background: transparent; }
 
-.block-label { fill: var(--block-ink); pointer-events: none; }
+.block-label { fill: var(--ink); pointer-events: none; }
 .block-free { fill: none; stroke: var(--border); stroke-dasharray: 4 4; }
 .block-free-label { fill: var(--muted); pointer-events: none; }
 

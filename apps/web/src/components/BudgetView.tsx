@@ -7,7 +7,7 @@ import { FlowView } from "./FlowView";
 import { DRAFT_ID } from "../store/draft";
 import { useEffectiveProject, useEffectiveTransactions, useStore } from "../store/useStore";
 import { Button, cx } from "./ui";
-import { BudgetSquare } from "./BudgetSquare";
+import { BudgetSquare, SQUARE_PAD } from "./BudgetSquare";
 
 export function Summary({ proj, code, compact, actual }: { proj: PeriodProjection; code: string; compact?: boolean; actual?: PeriodActuals | null }) {
   const short = proj.surplus < 0;
@@ -45,7 +45,7 @@ export function BudgetView() {
   const hoverItemId = useStore((s) => s.hoverItemId);
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(ref);
-  const size = Math.max(0, Math.min(width, height));
+  const size = Math.max(0, Math.min(width - SQUARE_PAD.x, height - SQUARE_PAD.top - SQUARE_PAD.bottom));
   const txns = useEffectiveTransactions();
   const pva = useMemo(() => (project ? planVsActual(project, txns, period) : null), [project, txns, period]);
   const setPeriod = useStore((s) => s.setPeriod);
@@ -69,7 +69,7 @@ export function BudgetView() {
         ) : style === "flow" ? (
           <FlowView project={project} txns={txns} periods={flowPeriods} period={period} onPickPeriod={setPeriod} width={Math.max(0, width)} height={Math.max(0, height)} highlightId={highlightId} onPick={startEdit} />
         ) : (
-          <BudgetSquare project={project} proj={proj} view={view} size={size} highlightId={highlightId} onPick={startEdit} actuals={pva} />
+          <BudgetSquare project={project} proj={proj} view={view} size={size} period={period} highlightId={highlightId} onPick={startEdit} actuals={pva} />
         )}
       </div>
     </div>
