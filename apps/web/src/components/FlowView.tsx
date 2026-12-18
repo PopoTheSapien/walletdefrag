@@ -20,9 +20,11 @@ const CARRY_OUT_H = 12;
 const MIN_H = 3;
 const SRC_X = L_GUT, MONTH_X = SRC_X + NODE_W + RUN, SINK_X = MONTH_X + NODE_W + RUN, SEG_W = SINK_X + NODE_W + R_GUT;
 
-function ribbon(xa: number, xb: number, y0a: number, y1a: number, y0b: number, y1b: number): string {
-  const mx = (xa + xb) / 2;
-  return `M${xa},${y0a} C${mx},${y0a} ${mx},${y0b} ${xb},${y0b} L${xb},${y1b} C${mx},${y1b} ${mx},${y1a} ${xa},${y1a} Z`;
+/** A band from one node to the next. `ease` is where the control points sit across the run: 0.5 is the usual
+ *  S-curve; nearer 1/3 gives a gentler, steadier slope for long climbs such as the carry between months. */
+function ribbon(xa: number, xb: number, y0a: number, y1a: number, y0b: number, y1b: number, ease = 0.5): string {
+  const c1 = xa + (xb - xa) * ease, c2 = xb - (xb - xa) * ease;
+  return `M${xa},${y0a} C${c1},${y0a} ${c2},${y0b} ${xb},${y0b} L${xb},${y1b} C${c2},${y1b} ${c1},${y1a} ${xa},${y1a} Z`;
 }
 
 /** The money river: every month of the plan side by side, scrolling sideways. Income joins from above, spending
@@ -280,7 +282,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
           );
         })}
         {model.carries.map((l) => {
-          const d = ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b);
+          const d = ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b, 0.36);
           return <path key={l.id} d={d} fill="var(--flow-carry)" opacity={0.6} style={{ ...anim, d: `path("${d}")` } as React.CSSProperties} />;
         })}
       </svg>
