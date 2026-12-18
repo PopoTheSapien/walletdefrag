@@ -16,6 +16,7 @@ export function Timeline() {
   const period = useStore((s) => s.period);
   const setPeriod = useStore((s) => s.setPeriod);
   const txns = useStore((s) => s.transactions);
+  const flowWindow = useStore((s) => s.flowWindow);
   const today = todayISO();
   const now = periodOf(today);
   const horizon = useMemo(() => (project ? defaultHorizon(project, today) : { from: addPeriods(now, -3), to: addPeriods(now, 24) }), [project, today, now]);
@@ -81,7 +82,7 @@ export function Timeline() {
         onPointerMove={(e) => { const p = fromX(e.clientX); setPeek(p); if (e.buttons & 1 && p && p !== period) setPeriod(p); }}
         onPointerLeave={() => setPeek(null)}
         data-testid="filmstrip">
-        <svg width={Math.max(0, width)} height={BAR_H + LABEL_H + 4} className="block overflow-visible">
+        <svg width={Math.max(0, width)} height={BAR_H + LABEL_H + 4} className={cx("block overflow-visible", flowWindow && "mt-3")}>
           {cols.map(({ p, proj }, i) => {
             const x = i * (colW + GAP);
             const future = p > now;
@@ -113,6 +114,19 @@ export function Timeline() {
           })}
           {zeroY !== null && bMin < 0 && <line x1={0} x2={width} y1={zeroY} y2={zeroY} stroke="var(--neg)" strokeDasharray="2 3" opacity={0.6} />}
           {linePts && <polyline points={linePts} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" opacity={0.9} />}
+          {/* What the flow view shows right now. */}
+          {flowWindow && (() => {
+            const a = periods.indexOf(flowWindow.from), b = periods.indexOf(flowWindow.to);
+            if (a < 0 || b < 0) return null;
+            const x = a * (colW + GAP) - 4, w = (b - a + 1) * (colW + GAP) - GAP + 8;
+            return (
+              <g data-testid="flow-window" style={{ transition: "all 180ms cubic-bezier(.2,0,0,1)" }}>
+                <rect x={x} y={-5} width={w} height={BAR_H + 10} rx={6} fill="var(--accent)" opacity={0.08} />
+                <rect x={x} y={-5} width={w} height={BAR_H + 10} rx={6} fill="none" stroke="var(--accent)" strokeOpacity={0.45} strokeDasharray="4 3" />
+                <text x={x + w / 2} y={-8} textAnchor="middle" fontSize={9} className="fill-[color:var(--accent)]" fontWeight={600}>on screen</text>
+              </g>
+            );
+          })()}
           {/* The frame: the month on screen. */}
           <rect x={idx * (colW + GAP) - 2} y={-2} width={colW + 4} height={BAR_H + 4} rx={4} fill="none" stroke="var(--accent)" strokeWidth={2} style={{ transition: "x 180ms cubic-bezier(.2,0,0,1)" }} />
         </svg>

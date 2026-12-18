@@ -3,13 +3,16 @@ import type { PeriodKey, PeriodProjection, PlanVsActual, Project, Transaction } 
 import { diffPeriods, periodLabel, periodOf, planVsActual, projectPeriod, runway, todayISO } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { cx } from "./ui";
+import { useStore } from "../store/useStore";
 
 interface Node { id: string; name: string; value: number; hue: number | null; y0: number; y1: number; itemId?: string; neg?: boolean; carry?: boolean; actual?: number }
 interface Link { id: string; from: Node; to: Node; xa: number; xb: number; y0a: number; y1a: number; y0b: number; y1b: number; hue: number | null; neg?: boolean; carry?: boolean }
 interface MonthFlow { p: PeriodKey; x0: number; proj: PeriodProjection; opening: number | null; closing: number | null; sources: Node[]; month: Node; sinks: Node[]; links: Link[]; carryOut: Node | null }
 
-const NODE_W = 12, GAP = 8, PAD_Y = 26, SEG_W = 460;
-const SRC_X = 0, MONTH_X = SEG_W * 0.42, SINK_X = SEG_W * 0.72; // within a segment
+const NODE_W = 8, GAP = 8, PAD_Y = 30;
+// Within a segment: a label gutter, the sources, a run of ribbons, the month bar, a run of ribbons, the sinks, a label gutter.
+const L_GUT = 108, RUN = 128, R_GUT = 124;
+const SRC_X = L_GUT, MONTH_X = SRC_X + NODE_W + RUN, SINK_X = MONTH_X + NODE_W + RUN, SEG_W = SINK_X + NODE_W + R_GUT;
 
 function ribbon(xa: number, xb: number, y0a: number, y1a: number, y0b: number, y1b: number): string {
   const mx = (xa + xb) / 2;
@@ -25,6 +28,15 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const setFlowWindow = useStore((s) => s.setFlowWindow);
+  // Tell the view finder which months are on screen.
+  const report = () => {
+    const el = scrollRef.current; if (!el || periods.length === 0) return;
+    const a = Math.max(0, Math.floor((el.scrollLeft + 24) / SEG_W));
+    const b = Math.min(periods.length - 1, Math.floor((el.scrollLeft + el.clientWidth - 24) / SEG_W));
+    setFlowWindow({ from: periods[Math.min(a, b)]!, to: periods[Math.max(a, b)]! });
+  };
+  useEffect(() => { report(); return () => setFlowWindow(null); }, [width, periods]); // eslint-disable-line react-hooks/exhaustive-deps
   const code = project.currency;
   const now = periodOf(todayISO());
 
@@ -104,27 +116,28 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   const active = hover ?? (highlightId ? `s:${highlightId}` : null);
   const isActive = (id: string) => !!active && (id === active || id.endsWith(active));
   const linkOn = (l: Link) => !active || isActive(l.from.id) || isActive(l.to.id);
-  const colour = (hue: number | null, neg?: boolean, carry?: boolean) => neg ? "var(--neg)" : carry ? "var(--accent)" : hue === null ? "var(--ink)" : `oklch(var(--flow-l) var(--flow-c) ${hue})`;
-  const anim = { transition: "d 220ms cubic-bezier(.2,0,0,1), opacity 150ms" } as const;
+  const tone = (hue: number | null, neg?: boolean, carry?: boolean) => neg ? "var(--neg)" : carry ? "var(--flow-carry)" : hue === null ? "var(--flow-mid)" : `oklch(var(--flow-l) var(--flow-c) ${hue})`;
+  const anim = { transition: "d 220ms cubic-bezier(.2,0,0,1), opacity 200ms" } as const;
   const H = height;
+  const gid = (l: Link) => `fg-${l.id.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
-  const NodeRect = ({ n, x }: { n: Node; x: number }) => (
-    <g onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onClick={() => { if (n.itemId && onPick) onPick(n.itemId); }} style={{ cursor: n.itemId ? "pointer" : "default" }}>
-      <rect x={x} y={n.y0} width={NODE_W} height={Math.max(1, n.y1 - n.y0)} rx={3} fill={colour(n.hue, n.neg, n.carry)}
-        opacity={active && !isActive(n.id) ? 0.45 : 1} style={{ transition: "opacity 150ms, y 220ms, height 220ms" }} />
+  const NodeRect = ({ n, x, bar }: { n: Node; x: number; bar?: boolean }) => (
+    <g onMouseEnter={() => setHover(n.id)} onClick={() => { if (n.itemId && onPick) onPick(n.itemId); }} style={{ cursor: n.itemId ? "pointer" : "default" }}>
+      <rect x={x} y={n.y0} width={NODE_W} height={Math.max(2, n.y1 - n.y0)} rx={NODE_W / 2} fill={bar ? "var(--flow-bar)" : tone(n.hue, n.neg, n.carry)}
+        opacity={active && !isActive(n.id) ? 0.6 : 1} style={{ transition: "opacity 200ms, y 220ms, height 220ms" }} />
       {n.actual !== undefined && n.value > 0 && (
-        <rect x={x} y={n.y1 - Math.min(1, n.actual / n.value) * (n.y1 - n.y0)} width={NODE_W} height={Math.min(1, n.actual / n.value) * (n.y1 - n.y0)} rx={3} fill="var(--ink)" opacity={0.35} />
+        <rect x={x + 2} y={n.y1 - Math.min(1, n.actual / n.value) * (n.y1 - n.y0)} width={NODE_W - 4} height={Math.min(1, n.actual / n.value) * (n.y1 - n.y0)} rx={(NODE_W - 4) / 2} fill="var(--ink)" opacity={0.4} />
       )}
     </g>
   );
   const Label = ({ n, x, anchor }: { n: Node; x: number; anchor: "start" | "end" }) => {
     const h = n.y1 - n.y0;
-    if (h < 7) return null;
+    if (h < 6) return null;
     const cy = (n.y0 + n.y1) / 2;
-    const two = h >= 26;
+    const two = h >= 28;
     return (
-      <text x={x} y={two ? cy - 2 : cy + 4} textAnchor={anchor} fontSize={12} className="pointer-events-none" style={{ paintOrder: "stroke", stroke: "var(--bg)", strokeWidth: 3, strokeOpacity: 0.75 }}>
-        <tspan className={cx("fill-[color:var(--ink)]", n.neg && "fill-[color:var(--neg)]", n.carry && "fill-[color:var(--accent)]")} fontWeight={500}>{n.name}</tspan>
+      <text x={x} y={two ? cy - 2 : cy + 4} textAnchor={anchor} fontSize={12} className="pointer-events-none">
+        <tspan className={cx("fill-[color:var(--ink)]", n.neg && "fill-[color:var(--neg)]")} fontWeight={500}>{n.name}</tspan>
         {two ? <tspan x={x} dy={14} className="fill-[color:var(--muted)] tnum" fontSize={11}>{fmtMoney(n.value, code, { compact: true })}</tspan>
              : <tspan className="fill-[color:var(--muted)] tnum" fontSize={11}> {fmtMoney(n.value, code, { compact: true })}</tspan>}
       </text>
@@ -132,34 +145,48 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   };
 
   return (
-    <div ref={scrollRef} className="relative overflow-x-auto overflow-y-hidden scroll-smooth" style={{ width, height }} data-testid="flow-view">
-      <svg width={model.totalW} height={H} className="block">
-        {model.flows.map((f) => {
+    <div ref={scrollRef} className="relative overflow-x-auto overflow-y-hidden scroll-smooth" style={{ width, height }} data-testid="flow-view" onScroll={report}>
+      <svg width={model.totalW} height={H} className="block" onMouseLeave={() => setHover(null)}>
+        <defs>
+          {model.flows.flatMap((f) => f.links).concat(model.carries).map((l) => {
+            const a = l.from.id.endsWith(":m") ? "var(--flow-mid)" : tone(l.hue, l.neg, l.carry);
+            const b = l.to.id.endsWith(":m") ? "var(--flow-mid)" : tone(l.hue, l.neg, l.carry);
+            return (
+              <linearGradient key={gid(l)} id={gid(l)} gradientUnits="userSpaceOnUse" x1={l.xa} x2={l.xb} y1={0} y2={0}>
+                <stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} />
+              </linearGradient>
+            );
+          })}
+        </defs>
+        {model.flows.map((f, mi) => {
           const selected = f.p === period;
           return (
             <g key={f.p} data-flow-month={f.p} data-testid="flow-month" aria-current={selected || undefined}>
-              {/* Segment background; click to make this the month on screen. */}
-              <rect x={f.x0 + 2} y={0} width={SEG_W - 4} height={H} rx={8} fill={selected ? "var(--accent)" : "transparent"} opacity={selected ? 0.06 : 0}
+              <rect x={f.x0 + 6} y={6} width={SEG_W - 12} height={H - 12} rx={12} fill="var(--accent)" opacity={selected ? 0.07 : 0}
                 onClick={() => onPickPeriod(f.p)} style={{ cursor: "pointer", transition: "opacity 180ms" }} />
+              {mi > 0 && <line x1={f.x0} x2={f.x0} y1={PAD_Y} y2={H - PAD_Y} stroke="var(--border)" strokeDasharray="2 4" />}
               {f.links.map((l) => (
-                <path key={l.id} d={ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b)} fill={colour(l.hue, l.neg, l.carry)}
-                  opacity={linkOn(l) ? (l.carry ? 0.4 : 0.72) : 0.12} style={{ ...anim, d: `path("${ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b)}")` } as React.CSSProperties}
-                  onMouseEnter={() => setHover(l.from.id.endsWith(":m") ? l.to.id : l.from.id)} onMouseLeave={() => setHover(null)} />
+                <path key={l.id} d={ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b)} fill={`url(#${gid(l)})`}
+                  opacity={linkOn(l) ? (l.carry ? 0.6 : 0.8) : 0.3} style={{ ...anim, d: `path("${ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b)}")` } as React.CSSProperties}
+                  onMouseEnter={() => setHover(l.from.id.endsWith(":m") ? l.to.id : l.from.id)} />
               ))}
               {f.sources.map((n) => <NodeRect key={n.id} n={n} x={f.x0 + SRC_X} />)}
-              <NodeRect n={f.month} x={f.x0 + MONTH_X} />
+              <NodeRect n={f.month} x={f.x0 + MONTH_X} bar />
               {f.sinks.map((n) => <NodeRect key={n.id} n={n} x={f.x0 + SINK_X} />)}
-              {f.sources.map((n) => <Label key={n.id} n={n} x={f.x0 + SRC_X + NODE_W + 6} anchor="start" />)}
-              {f.sinks.map((n) => <Label key={n.id} n={n} x={f.x0 + SINK_X + NODE_W + 6} anchor="start" />)}
-              <text x={f.x0 + MONTH_X + NODE_W / 2} y={f.month.y0 - 10} textAnchor="middle" fontSize={12} fontWeight={600} className={cx("pointer-events-none", selected ? "fill-[color:var(--accent)]" : "fill-[color:var(--ink)]")}>{periodLabel(f.p, LOCALE)}</text>
-              <text x={f.x0 + MONTH_X + NODE_W / 2} y={f.month.y1 + 14} textAnchor="middle" fontSize={10} className="fill-[color:var(--muted)] tnum pointer-events-none">
+              {f.sources.map((n) => <Label key={n.id} n={n} x={f.x0 + SRC_X - 8} anchor="end" />)}
+              {f.sinks.map((n) => <Label key={n.id} n={n} x={f.x0 + SINK_X + NODE_W + 8} anchor="start" />)}
+              <g className="pointer-events-none">
+                <rect x={f.x0 + MONTH_X + NODE_W / 2 - 34} y={f.month.y0 - 28} width={68} height={20} rx={10} fill={selected ? "var(--accent)" : "var(--surface-glass-2)"} stroke={selected ? "none" : "var(--border)"} />
+                <text x={f.x0 + MONTH_X + NODE_W / 2} y={f.month.y0 - 14} textAnchor="middle" fontSize={11} fontWeight={600} className={selected ? "fill-[color:var(--accent-ink)]" : "fill-[color:var(--ink)]"}>{periodLabel(f.p, LOCALE)}</text>
+              </g>
+              <text x={f.x0 + MONTH_X + NODE_W / 2} y={f.month.y1 + 16} textAnchor="middle" fontSize={10.5} className="fill-[color:var(--muted)] tnum pointer-events-none">
                 {fmtMoney(f.proj.income, code, { compact: true })} in · {fmtMoney(f.proj.expense, code, { compact: true })} out{f.closing !== null ? ` · ${fmtMoney(f.closing, code, { compact: true })} at the end` : ""}
               </text>
             </g>
           );
         })}
         {model.carries.map((l) => (
-          <path key={l.id} d={ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b)} fill="var(--accent)" opacity={0.4} style={anim} />
+          <path key={l.id} d={ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b)} fill="var(--flow-carry)" opacity={0.6} style={anim} />
         ))}
       </svg>
       {model.flows.length > 0 && model.flows.every((f) => f.sources.length === 0 && f.sinks.length === 0) && (

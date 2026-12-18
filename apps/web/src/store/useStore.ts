@@ -27,6 +27,8 @@ interface State {
   period: PeriodKey;
   view: View;
   style: ViewStyle;
+  /** Months on screen in the flow view, for the view finder. */
+  flowWindow: { from: PeriodKey; to: PeriodKey } | null;
   section: Section;
   panel: Panel;
   draft: ItemDraft | null;
@@ -51,6 +53,7 @@ interface State {
   setPeriod: (p: PeriodKey) => void;
   setView: (v: View) => void;
   setStyle: (s: ViewStyle) => void;
+  setFlowWindow: (w: { from: PeriodKey; to: PeriodKey } | null) => void;
   setStartingBalance: (minor: number) => void;
   setSection: (s: Section) => void;
   setPanel: (p: Panel) => void;
@@ -128,6 +131,7 @@ export const useStore = create<State>()((set, get) => {
     period: periodOf(todayISO()),
     view: "expense",
     style: "square",
+    flowWindow: null,
     section: "plan",
     panel: "items",
     draft: null,
@@ -203,7 +207,8 @@ export const useStore = create<State>()((set, get) => {
     setCompareId: (id) => set({ compareId: id }),
     setPeriod: (period) => set({ period }),
     setView: (view) => set({ view }),
-    setStyle: (style) => set({ style }),
+    setStyle: (style) => set({ style, flowWindow: style === "flow" ? get().flowWindow : null }),
+    setFlowWindow: (flowWindow) => { const cur = get().flowWindow; if (cur?.from !== flowWindow?.from || cur?.to !== flowWindow?.to) set({ flowWindow }); },
     setStartingBalance: (minor) => { const p = active(); if (p) mutate(p.id, (x) => ({ ...x, startingBalance: minor })); },
     setSection: (section) => set({ section }),
     setPanel: (panel) => set({ panel }),
