@@ -34,7 +34,7 @@ export function Summary({ proj, code, compact, actual }: { proj: PeriodProjectio
   );
 }
 
-export function BudgetView() {
+export function BudgetView({ coverLeft = 0 }: { coverLeft?: number }) {
   const project = useEffectiveProject();
   const period = useStore((s) => s.period);
   const view = useStore((s) => s.view);
@@ -67,7 +67,7 @@ export function BudgetView() {
             </div>
           </div>
         ) : style === "flow" ? (
-          <FlowView project={project} txns={txns} periods={flowPeriods} period={period} onPickPeriod={setPeriod} width={Math.max(0, width)} height={Math.max(0, height)} highlightId={highlightId} onPick={startEdit} />
+          <FlowView project={project} txns={txns} periods={flowPeriods} period={period} onPickPeriod={setPeriod} width={Math.max(0, width)} height={Math.max(0, height)} coverLeft={coverLeft} highlightId={highlightId} onPick={startEdit} />
         ) : (
           <BudgetSquare project={project} proj={proj} view={view} size={size} period={period} highlightId={highlightId} onPick={startEdit} actuals={pva} />
         )}

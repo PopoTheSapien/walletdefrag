@@ -4,7 +4,7 @@ import { ItemList } from "./ItemList";
 export function ItemsPanel() {
   return (
     <div className="h-full min-h-0 overflow-auto flex flex-col pl-10 pr-4 py-4">
-      <div className="my-auto"><ItemList /></div>
+      <div className="my-auto pointer-events-auto"><ItemList /></div>
     </div>
   );
 }

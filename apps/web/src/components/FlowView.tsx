@@ -23,9 +23,9 @@ function ribbon(xa: number, xb: number, y0a: number, y1a: number, y0b: number, y
 /** The money river: every month of the plan side by side, scrolling sideways. Income joins from above, spending
  *  leaves from above, and what is carried forward runs along the bottom straight into the next month as what is
  *  carried in. One vertical scale for all months, so the same amount is the same height everywhere. */
-export function FlowView({ project, txns, periods, period, onPickPeriod, width, height, highlightId, onPick }: {
+export function FlowView({ project, txns, periods, period, onPickPeriod, width, height, coverLeft = 0, highlightId, onPick }: {
   project: Project; txns: readonly Transaction[]; periods: PeriodKey[]; period: PeriodKey; onPickPeriod: (p: PeriodKey) => void;
-  width: number; height: number; highlightId?: string | null; onPick?: (itemId: string) => void;
+  width: number; height: number; coverLeft?: number; highlightId?: string | null; onPick?: (itemId: string) => void;
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const [pt, setPt] = useState<{ x: number; y: number } | null>(null);
@@ -34,14 +34,18 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   const scrollRef = useRef<HTMLDivElement>(null);
   const setFlowWindow = useStore((s) => s.setFlowWindow);
   const startOneOff = useStore((s) => s.startOneOff);
+  // Centred in the free part of the pane; never starting under the cards. Scrolling then slides it under them.
+  const totalW = periods.length * SEG_W;
+  const leftPad = Math.max(coverLeft, Math.floor((width - totalW) / 2));
   // Tell the view finder which months are on screen.
   const report = () => {
     const el = scrollRef.current; if (!el || periods.length === 0) return;
-    const a = Math.max(0, Math.floor((el.scrollLeft + 24) / SEG_W));
-    const b = Math.min(periods.length - 1, Math.floor((el.scrollLeft + el.clientWidth - 24) / SEG_W));
+    // Months under the cards on the left do not count as on screen.
+    const a = Math.max(0, Math.floor((el.scrollLeft + coverLeft + 24 - leftPad) / SEG_W));
+    const b = Math.min(periods.length - 1, Math.floor((el.scrollLeft + el.clientWidth - 24 - leftPad) / SEG_W));
     setFlowWindow({ from: periods[Math.min(a, b)]!, to: periods[Math.max(a, b)]! });
   };
-  useEffect(() => { report(); return () => setFlowWindow(null); }, [width, periods]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { report(); return () => setFlowWindow(null); }, [width, periods, coverLeft]); // eslint-disable-line react-hooks/exhaustive-deps
   const code = project.currency;
   const now = periodOf(todayISO());
 
@@ -129,11 +133,14 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
     return { flows, carries, totalW: periods.length * SEG_W };
   }, [project, txns, periods, height, now]);
 
-  // Keep the month on screen in view.
+  // Keep the chosen month in view: centred in the part of the pane the cards do not cover.
   useEffect(() => {
-    const el = scrollRef.current?.querySelector<HTMLElement>(`[data-flow-month="${period}"]`);
-    el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-  }, [period]);
+    const el = scrollRef.current; const i = periods.indexOf(period);
+    if (!el || i < 0) return;
+    const free = el.clientWidth - coverLeft;
+    const left = leftPad + i * SEG_W + SEG_W / 2 - (coverLeft + free / 2);
+    el.scrollTo({ left: Math.max(0, Math.min(left, el.scrollWidth - el.clientWidth)), behavior: "smooth" });
+  }, [period, coverLeft, leftPad]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The readout under the pointer: which stream, how much, what share of the month.
   const readout = useMemo(() => {
@@ -187,7 +194,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   return (
     <div className="flex flex-col" style={{ width, height }} data-testid="flow-view">
       <div ref={scrollRef} className="relative overflow-x-auto overflow-y-hidden scroll-smooth scroll-x flex-1 min-h-0" onScroll={report}>
-      <div className="relative mx-auto" style={{ width: model.totalW, height: H }}>
+      <div className="relative" style={{ width: model.totalW, height: H, marginLeft: leftPad }}>
       <svg width={model.totalW} height={H} className="block" onMouseLeave={() => { setHover(null); setPt(null); }}
         onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPt({ x: e.clientX - r.left, y: e.clientY - r.top }); }}>
         <defs>
@@ -259,7 +266,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       {readout && pt && (() => {
         const { f, n, inflow, pct } = readout;
         const el = scrollRef.current;
-        const visibleRight = (el?.scrollLeft ?? 0) + (el?.clientWidth ?? width);
+        const visibleRight = (el?.scrollLeft ?? 0) + (el?.clientWidth ?? width) - leftPad;
         const flip = pt.x + 230 > visibleRight;
         return (
           <div className="card absolute z-10 pointer-events-none px-2.5 py-1.5 text-xs whitespace-nowrap shadow-[var(--shadow)]" data-testid="flow-readout"
