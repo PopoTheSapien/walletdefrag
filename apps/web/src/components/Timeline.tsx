@@ -46,7 +46,8 @@ export function Timeline() {
   const balance = rw?.points.find((p) => p.period === period)?.balance;
 
   return (
-    <div className="shrink-0 border-t border-border glass-bar px-4 py-2 flex items-center gap-3" data-testid="timeline">
+    <div className="shrink-0 border-t border-border glass-bar px-4 py-2 flex items-center gap-3 justify-center" data-testid="timeline">
+      <div className="flex items-center gap-3 w-full max-w-[760px]">
       <div className="flex items-center gap-0.5 shrink-0">
         <IconButton label="Previous month" onClick={() => setPeriod(addPeriods(period, -1))} data-testid="prev-period"><ChevronLeft size={18} /></IconButton>
         <IconButton label="Next month" onClick={() => setPeriod(addPeriods(period, 1))} data-testid="next-period"><ChevronRight size={18} /></IconButton>
@@ -100,6 +101,7 @@ export function Timeline() {
           <span className="inline-flex items-center gap-1"><i className="inline-block w-2 h-2 rounded-[2px] bg-pos opacity-45" />left</span>
           <span className="inline-flex items-center gap-1"><i className="inline-block w-2 h-2 rounded-[2px] border border-dashed border-muted" />projected</span>
         </div>
+      </div>
       </div>
     </div>
   );

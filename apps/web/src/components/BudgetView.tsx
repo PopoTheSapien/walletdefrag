@@ -50,7 +50,7 @@ export function RunwayLine({ project }: { project: Project }) {
   else if (rw.averageNet < 0) verdict = { text: "lasts 10+ years", tone: "muted" };
   else verdict = { text: "holds steady", tone: "muted" };
   return (
-    <div className="flex items-center gap-2 text-sm" data-testid="runway">
+    <div className="flex items-center gap-2 text-sm whitespace-nowrap" data-testid="runway">
       <span className="text-muted">Starting with</span>
       {editing ? (
         <MoneyInput autoFocus className="!h-[30px] w-40 text-[13px]" currency={code} value={text} onChange={setText}
@@ -86,20 +86,23 @@ export function BudgetView() {
   const highlightId = draft ? draft.id ?? DRAFT_ID : hoverItemId;
 
   return (
-    <div className="h-full flex flex-col gap-4 min-h-0">
+    <div className="h-full flex flex-col items-center gap-4 min-h-0">
+      {/* Header and controls share the square's column, so nothing drifts to the pane's edge. */}
+      <div className="flex flex-col gap-3 shrink-0" style={{ width: size > 0 ? size : "100%" }}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight" data-testid="period-title">{periodLabel(period, LOCALE, "long")}</h1>
           <p className="text-sm text-muted">{project.name}</p>
-          <div className="mt-2"><RunwayLine project={project} /></div>
         </div>
         <Summary proj={proj} code={project.currency} actual={pva.actual} />
       </div>
-      <div className="flex items-center justify-between">
+      <RunwayLine project={project} />
+      <div className="flex items-center gap-3">
         <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }, { value: "both", label: "Both" }]} />
-        <p className="text-xs text-muted">{view === "expense" ? "The square is this month's income. Blocks are what goes out; the dashed block is what is left." : view === "income" ? "The square is this month's income, by source." : "Top: where the month's money comes from. Bottom: where it goes, with what is left."}</p>
+        <p className="text-xs text-muted min-w-0">{view === "expense" ? "The square is this month's income. Blocks are what goes out; the dashed block is what is left." : view === "income" ? "The square is this month's income, by source." : "Top: where the month's money comes from. Bottom: where it goes, with what is left."}</p>
       </div>
-      <div ref={ref} className="flex-1 min-h-0 grid place-items-center">
+      </div>
+      <div ref={ref} className="flex-1 min-h-0 w-full grid place-items-center">
         {empty ? (
           <div className="grid place-items-center rounded-[8px] border border-dashed border-border" style={{ width: size, height: size }}>
             <div className="text-center flex flex-col items-center gap-3 px-6">

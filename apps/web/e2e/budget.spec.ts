@@ -157,8 +157,9 @@ test("both view, the runway from a starting balance, and the filmstrip timeline"
   expect(docFits).toBe(true);
   const title = page.getByTestId("period-title");
   const before = await title.textContent();
-  const target = await squares.nth(10).getAttribute("data-period");
-  await squares.nth(10).click();
+  const pickIdx = Math.min(10, (await squares.count()) - 1);
+  const target = await squares.nth(pickIdx).getAttribute("data-period");
+  await squares.nth(pickIdx).click();
   await expect(title).not.toHaveText(before!);
   await expect(page.locator(`[data-testid="mini-square"][data-period="${target}"]`)).toHaveAttribute("aria-pressed", "true");
 });
