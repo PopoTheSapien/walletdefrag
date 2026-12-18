@@ -12,7 +12,8 @@ import type { View } from "../lib/treemap";
 
 export type ViewStyle = "square" | "flow";
 
-export const APP_NAME = "WalletDefrag";
+/** The public name. The codename WalletDefrag stays in the repo and package names only. */
+export const APP_NAME = "Defrag My Budget";
 
 export type Panel = "items" | "form";
 export type Section = "plan" | "actuals";

@@ -2,17 +2,8 @@ import { GitCompareArrows, Receipt, X } from "lucide-react";
 import { APP_NAME, useStore } from "../store/useStore";
 import { Button, Segmented } from "./ui";
 import { ProjectMenu } from "./ProjectMenu";
+import { Mark } from "./Mark";
 
-function Logo() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden className="text-accent">
-      <rect x="1" y="1" width="9" height="9" rx="2.5" fill="currentColor" />
-      <rect x="12" y="1" width="9" height="9" rx="2.5" fill="currentColor" opacity="0.6" />
-      <rect x="1" y="12" width="9" height="9" rx="2.5" fill="currentColor" opacity="0.6" />
-      <rect x="12.5" y="12.5" width="8" height="8" rx="2" fill="none" stroke="currentColor" strokeDasharray="2 2" />
-    </svg>
-  );
-}
 
 export function Header() {
   const comparing = useStore((s) => s.comparing);
@@ -27,8 +18,11 @@ export function Header() {
   return (
     <header className="h-14 shrink-0 flex items-center gap-3 px-6 pt-2 relative z-20 [&>*+*]:ml-1">
       <div className="flex items-center gap-2 pr-2">
-        <Logo />
-        <span className="font-semibold tracking-tight">{APP_NAME}</span>
+        <Mark size={22} />
+        {/* The wordmark: "defrag" leads, "my budget" sits lighter. */}
+        <span className="text-[15px] tracking-[-0.02em] lowercase whitespace-nowrap" aria-label={APP_NAME}>
+          <span className="font-semibold">defrag</span> <span className="text-muted">my budget</span>
+        </span>
       </div>
       <ProjectMenu />
       {/* Anchored left so the switches sit in the same spot whichever view is up. */}
