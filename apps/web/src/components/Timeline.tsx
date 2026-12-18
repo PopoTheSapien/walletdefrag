@@ -7,6 +7,25 @@ import { minorToText } from "../store/draft";
 import { useEffectiveProject, useEffectiveTransactions, useStore } from "../store/useStore";
 import { Button, IconButton, MoneyInput, cx } from "./ui";
 
+interface Part { id: string; value: number; hue: number }
+
+/** One bar cut into its streams, first stream on top like the flow, all in the flow's tones. The bar's height is
+ *  log-scaled; inside it each stream takes its plain share. */
+function Stack({ id, x, top, w, h, rx, parts }: { id: string; x: number; top: number; w: number; h: number; rx: number; parts: Part[] }) {
+  if (h <= 0 || parts.length === 0) return null;
+  const total = parts.reduce((a, b) => a + b.value, 0);
+  let y = top;
+  return (
+    <g clipPath={`url(#tl-${id})`}>
+      <clipPath id={`tl-${id}`}><rect x={x} y={top} width={w} height={h} rx={rx} /></clipPath>
+      {parts.map((pt, k) => {
+        const ph = (h * pt.value) / total, y0 = y; y += ph;
+        return <rect key={pt.id} x={x} y={y0} width={w} height={Math.max(0, ph - (k < parts.length - 1 && ph > 3 ? 1 : 0))} fill={`oklch(var(--flow-l) var(--flow-c) ${pt.hue})`} style={{ transition: "y 200ms, height 200ms" }} />;
+      })}
+    </g>
+  );
+}
+
 const CHART_H = 76, LABEL_H = 18, GAP = 10, TOP = 16, PAIR_GAP = 1;
 
 /** "Starting with R X · runs out Apr 2027": the lump-sum runway, with the figure editable in place. */
@@ -58,6 +77,21 @@ export function Timeline() {
   const [peek, setPeek] = useState<string | null>(null);
   const { width } = useSize(stripRef);
   const cols = useMemo(() => (project ? periods.map((p) => ({ p, proj: projectPeriod(project, p) })) : []), [project, periods]);
+  // What each bar is made of, in the flow's streams, order and colours: income by item, spending by category.
+  const makeup = useMemo(() => {
+    if (!project) return new Map<string, { inc: Part[]; exp: Part[] }>();
+    const hueOf = new Map(project.categories.map((c) => [c.id, c.hue]));
+    const itemRank = new Map(project.items.map((i, k) => [i.id, k]));
+    const catRank = new Map(project.categories.map((c, k) => [c.id, k]));
+    return new Map(cols.map(({ p, proj }) => [p, {
+      inc: proj.items.filter((i) => i.kind === "income" && i.amount > 0)
+        .sort((a, b) => (itemRank.get(a.itemId) ?? 0) - (itemRank.get(b.itemId) ?? 0))
+        .map((i) => ({ id: i.itemId, value: i.amount, hue: hueOf.get(i.categoryId) ?? 150 })),
+      exp: proj.byCategory.filter((c) => c.kind === "expense" && c.amount > 0)
+        .sort((a, b) => (catRank.get(a.categoryId) ?? 0) - (catRank.get(b.categoryId) ?? 0))
+        .map((c) => ({ id: c.categoryId, value: c.amount, hue: hueOf.get(c.categoryId) ?? 40 })),
+    }]));
+  }, [project, cols]);
   const rw = useMemo(() => (project ? runway(project, project.startingBalance ?? 0, now, Math.max(1, diffPeriods(now, horizon.to) + 1)) : null), [project, now, horizon]);
   const withActuals = useMemo(() => new Set(txns.map((t) => periodOf(t.date))), [txns]);
   const shownPeriod = peek ?? period;
@@ -162,8 +196,10 @@ export function Timeline() {
                 {/* The whole column takes the click, not just the bars. */}
                 <rect x={x - GAP / 2} y={TOP - 6} width={colW + GAP} height={CHART_H + LABEL_H + 12} fill="transparent" />
                 {peeked && <rect x={x - 2} y={TOP - 4} width={colW + 4} height={CHART_H + 8} rx={6} fill="var(--accent)" opacity={0.06} />}
-                {inH > 0 && <rect x={x} y={yUp} width={barW} height={inH} rx={rx} fill="var(--pos)" opacity={lit ? 0.85 : 0.3} style={{ transition: "y 200ms, height 200ms, opacity 180ms" }} />}
-                {outH > 0 && <rect x={xOut} y={yDn} width={barW} height={outH} rx={rx} fill="var(--neg)" opacity={lit ? 0.8 : 0.26} style={{ transition: "y 200ms, height 200ms, opacity 180ms" }} />}
+                <g opacity={lit ? 0.85 : 0.45} style={{ transition: "opacity 180ms" }}>
+                  <Stack id={`in-${p}`} x={x} top={yUp} w={barW} h={inH} rx={rx} parts={makeup.get(p)?.inc ?? []} />
+                  <Stack id={`out-${p}`} x={xOut} top={yDn} w={barW} h={outH} rx={rx} parts={makeup.get(p)?.exp ?? []} />
+                </g>
                 {deficit && <rect x={xOut} y={yDn - 4.5} width={barW} height={2.5} rx={1.25} fill="var(--neg)" opacity={0.7} />}
                 {runsOut && <rect x={x - 1} y={TOP - 3} width={colW + 2} height={CHART_H + 6} rx={6} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="3 3" />}
                 {(showYear || showMonths) && (
