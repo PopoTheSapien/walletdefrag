@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import {
   type Account, type AccountType, type Category, type ImportedRow, type ISODate, type Item, type Kind, type PeriodKey, type Project, type QuickAdd, type Transaction,
-  createProject as mkProject, duplicateProject as dupProject, learnRules, newId, periodOf, suggestCategory, todayISO, touch, txnHash,
+  createProject as mkProject, duplicateProject as dupProject, learnRules, newId, periodOf, suggestCategory, todayISO, touch, txnHash, INCOME_HUES, EXPENSE_HUES,
 } from "@walletdefrag/domain";
 import { db } from "./db";
 import { defaultCurrency } from "../lib/format";
@@ -81,11 +81,12 @@ function migrate(p: Project): Project {
   return { ...p, accounts: p.accounts ?? [], startingBalance: p.startingBalance ?? 0 };
 }
 
-/** A hue as far as possible from the ones already in use. */
-export function pickHue(existing: Category[]): number {
-  const used = existing.map((c) => c.hue);
-  let best = 230, bestD = -1;
-  for (let h = 0; h < 360; h += 15) {
+/** A hue from the kind's range (warm for expenses, light positive for income), as far as possible from the ones already in use. */
+export function pickHue(existing: Category[], kind: Kind): number {
+  const used = existing.filter((c) => c.kind === kind).map((c) => c.hue);
+  const pool: readonly number[] = kind === "income" ? INCOME_HUES : EXPENSE_HUES;
+  let best: number = pool[0] ?? 0, bestD = -1;
+  for (const h of pool) {
     const d = Math.min(360, ...used.map((u) => Math.min(Math.abs(u - h), 360 - Math.abs(u - h))));
     if (d > bestD) { bestD = d; best = h; }
   }
@@ -239,7 +240,7 @@ export const useStore = create<State>()((set, get) => {
       const item = res.item;
       let newCat: Category | null = null;
       if (!categoryId) {
-        newCat = { id: newId(), name: catName, kind: draft.kind, hue: pickHue(project.categories) };
+        newCat = { id: newId(), name: catName, kind: draft.kind, hue: pickHue(project.categories, draft.kind) };
         categoryId = newCat.id;
       }
       item.categoryId = categoryId;
@@ -261,7 +262,7 @@ export const useStore = create<State>()((set, get) => {
 
     addCategory: (name, kind) => {
       const project = active()!;
-      const cat: Category = { id: newId(), name: name.trim(), kind, hue: pickHue(project.categories) };
+      const cat: Category = { id: newId(), name: name.trim(), kind, hue: pickHue(project.categories, kind) };
       mutate(project.id, (p) => ({ ...p, categories: [...p.categories, cat] }));
       return cat;
     },
@@ -310,7 +311,7 @@ export const useStore = create<State>()((set, get) => {
       if (!res.txn) return { ok: false, problems: res.problems };
       let newCat: Category | null = null;
       if (!categoryId && catName) {
-        newCat = { id: newId(), name: catName, kind, hue: pickHue(project.categories) };
+        newCat = { id: newId(), name: catName, kind, hue: pickHue(project.categories, kind) };
         categoryId = newCat.id;
         res.txn.categoryId = categoryId;
       }
@@ -397,7 +398,7 @@ export function useEffectiveProject(): Project | null {
     if (!item) return draft.id ? { ...project, items: project.items.filter((i) => i.id !== draft.id) } : project;
     const categories = draft.categoryId
       ? project.categories
-      : [...project.categories, { id: DRAFT_CATEGORY_ID, name: draft.categoryName.trim() || "New category", kind: draft.kind, hue: pickHue(project.categories) }];
+      : [...project.categories, { id: DRAFT_CATEGORY_ID, name: draft.categoryName.trim() || "New category", kind: draft.kind, hue: pickHue(project.categories, draft.kind) }];
     const items = draft.id ? project.items.map((i) => (i.id === draft.id ? item : i)) : [...project.items, item];
     return { ...project, categories, items };
   }, [project, draft, amountText]);

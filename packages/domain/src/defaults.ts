@@ -4,22 +4,25 @@ import { newId } from "./id";
 import type { Frequency } from "./schedule";
 
 /** The usual categories a new budget starts with. Hues are spread so neighbours differ. */
+/** Income sits in the light, positive hues (green to sky); expenses in the warm ones (rose, red, orange, amber). */
+export const INCOME_HUES = [150, 185, 165, 200, 135, 210] as const;
+export const EXPENSE_HUES = [25, 70, 45, 85, 345, 5, 15, 330, 35, 355, 60, 95, 55] as const;
 export const DEFAULT_CATEGORIES: { name: string; kind: Kind; hue: number }[] = [
   { name: "Salary", kind: "income", hue: 150 },
-  { name: "Other income", kind: "income", hue: 180 },
-  { name: "Housing", kind: "expense", hue: 215 },
-  { name: "Groceries", kind: "expense", hue: 95 },
-  { name: "Transport", kind: "expense", hue: 35 },
-  { name: "Utilities", kind: "expense", hue: 195 },
-  { name: "Insurance", kind: "expense", hue: 255 },
-  { name: "Medical", kind: "expense", hue: 350 },
-  { name: "Debt repayments", kind: "expense", hue: 10 },
-  { name: "Subscriptions", kind: "expense", hue: 285 },
-  { name: "Eating out", kind: "expense", hue: 20 },
-  { name: "Entertainment", kind: "expense", hue: 320 },
+  { name: "Other income", kind: "income", hue: 185 },
+  { name: "Housing", kind: "expense", hue: 25 },
+  { name: "Groceries", kind: "expense", hue: 70 },
+  { name: "Transport", kind: "expense", hue: 45 },
+  { name: "Utilities", kind: "expense", hue: 85 },
+  { name: "Insurance", kind: "expense", hue: 345 },
+  { name: "Medical", kind: "expense", hue: 5 },
+  { name: "Debt repayments", kind: "expense", hue: 15 },
+  { name: "Subscriptions", kind: "expense", hue: 330 },
+  { name: "Eating out", kind: "expense", hue: 35 },
+  { name: "Entertainment", kind: "expense", hue: 355 },
   { name: "Clothing", kind: "expense", hue: 60 },
-  { name: "Savings", kind: "expense", hue: 165 },
-  { name: "Other", kind: "expense", hue: 230 },
+  { name: "Savings", kind: "expense", hue: 95 },
+  { name: "Other", kind: "expense", hue: 55 },
 ];
 
 export function seedCategories(): Category[] {
