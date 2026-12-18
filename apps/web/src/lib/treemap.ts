@@ -1,7 +1,9 @@
-import { hierarchy, treemap, treemapSquarify, type HierarchyRectangularNode } from "d3-hierarchy";
+import { hierarchy, treemap, treemapSlice, treemapSquarify, type HierarchyRectangularNode } from "d3-hierarchy";
 import { type Item, type Kind, type PeriodProjection, type Project, type Split, splitTotal } from "@walletdefrag/domain";
 
-export type NodeType = "root" | "category" | "item" | "split" | "unsplit" | "free";
+export type NodeType = "root" | "side" | "category" | "item" | "split" | "unsplit" | "free";
+
+export type View = Kind | "both";
 
 export interface TNode {
   id: string;
@@ -38,9 +40,7 @@ function itemNode(it: Item, hue: number, occurrences: number, amount: number): T
   return n;
 }
 
-/** Category → item → split hierarchy for one period and one side (income or expense).
- *  On the expense side, a positive surplus becomes the "free space" block. */
-export function buildTree(project: Project, proj: PeriodProjection, view: Kind): TNode {
+function sideChildren(project: Project, proj: PeriodProjection, view: Kind): TNode[] {
   const byCat = new Map<string, TNode>();
   for (const ia of proj.items) {
     if (ia.kind !== view || ia.amount <= 0) continue;
@@ -58,26 +58,62 @@ export function buildTree(project: Project, proj: PeriodProjection, view: Kind):
   if (view === "expense" && proj.surplus > 0) {
     children.push({ id: "free", type: "free", name: "Free", hue: FREE_HUE, value: proj.surplus });
   }
-  return { id: "root", type: "root", name: "Budget", hue: 0, children };
+  return children;
+}
+
+/** Category → item → split hierarchy for one period. "expense" fills the income square and shows
+ *  free space; "income" shows the sources; "both" stacks a where-from band above a where-to area. */
+export function buildTree(project: Project, proj: PeriodProjection, view: View): TNode {
+  if (view === "both") {
+    return {
+      id: "root", type: "root", name: "Budget", hue: 0, children: [
+        { id: "side:in", type: "side", name: "Where it comes from", hue: 0, children: sideChildren(project, proj, "income") },
+        { id: "side:out", type: "side", name: "Where it goes", hue: 0, children: sideChildren(project, proj, "expense") },
+      ],
+    };
+  }
+  return { id: "root", type: "root", name: "Budget", hue: 0, children: sideChildren(project, proj, view) };
 }
 
 export type LaidNode = HierarchyRectangularNode<TNode>;
 
-export function layoutTree(root: TNode, size: number): LaidNode[] {
-  const h = hierarchy(root)
+const ORDER: Record<string, number> = { "side:in": 0, "side:out": 1 };
+
+function sorted(root: TNode) {
+  return hierarchy(root)
     .sum((d) => d.value ?? 0)
-    .sort((a, b) => Number(a.data.type === "free") - Number(b.data.type === "free") || (b.value ?? 0) - (a.value ?? 0));
+    .sort((a, b) =>
+      (ORDER[a.data.id] ?? 0) - (ORDER[b.data.id] ?? 0)
+      || Number(a.data.type === "free") - Number(b.data.type === "free")
+      || (b.value ?? 0) - (a.value ?? 0));
+}
+
+/** Sides stack top-to-bottom; everything inside is squarified. */
+const tile: Parameters<ReturnType<typeof treemap<TNode>>["tile"]>[0] = (node, x0, y0, x1, y1) => {
+  if (node.data.type === "root" && node.children?.some((c) => c.data.type === "side")) treemapSlice(node, x0, y0, x1, y1);
+  else treemapSquarify.ratio(1)(node, x0, y0, x1, y1);
+};
+
+export function layoutTree(root: TNode, size: number): LaidNode[] {
+  const h = sorted(root);
   const tm = treemap<TNode>()
     .size([size, size])
-    .tile(treemapSquarify.ratio(1))
+    .tile(tile)
     .paddingInner(3)
     .paddingOuter(0)
-    .paddingTop((d) => (d.depth >= 1 && d.children && d.y1 - d.y0 > 44 && d.x1 - d.x0 > 56 ? (d.depth === 1 ? 22 : 18) : d.depth >= 1 && d.children ? 3 : 0))
+    .paddingTop((d) => (d.depth >= 1 && d.children && d.y1 - d.y0 > 44 && d.x1 - d.x0 > 56 ? (d.data.type === "side" || d.depth === 1 ? 22 : 18) : d.depth >= 1 && d.children ? 3 : 0))
     .paddingLeft((d) => (d.depth >= 1 && d.children ? 3 : 0))
     .paddingRight((d) => (d.depth >= 1 && d.children ? 3 : 0))
     .paddingBottom((d) => (d.depth >= 1 && d.children ? 3 : 0));
   const laid = tm(h);
   return laid.descendants().filter((d) => d.depth >= 1);
+}
+
+/** Leaves only, tight gaps, no headers: for the filmstrip's thumbnail squares. */
+export function layoutMini(root: TNode, size: number): LaidNode[] {
+  const h = sorted(root);
+  const tm = treemap<TNode>().size([size, size]).tile(tile).paddingInner(1).paddingOuter(0);
+  return tm(h).descendants().filter((d) => d.depth >= 1 && !d.children);
 }
 
 export function totalOf(root: TNode): number {

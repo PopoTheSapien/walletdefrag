@@ -6,9 +6,11 @@ async function freshApp(page: Page) {
   await expect(page.getByTestId("project-menu")).toBeVisible();
 }
 
-async function addItem(page: Page, quick: string, amount: string) {
-  await page.getByTestId(`quick-${quick}`).first().click();
+const KIND: Record<string, "income" | "expense"> = { Salary: "income", Rent: "expense", Groceries: "expense" };
+async function addItem(page: Page, name: string, amount: string) {
+  await page.getByTestId(`add-${KIND[name] ?? "expense"}`).click();
   await expect(page.getByTestId("item-form")).toBeVisible();
+  await page.getByTestId("name").fill(name);
   await page.getByTestId("amount").fill(amount);
   await page.getByTestId("save").click();
   await expect(page.getByTestId("item-list")).toBeVisible();
@@ -20,14 +22,16 @@ test("quick-add salary and rent, the square fills in live and the plan persists"
   await expect(page.getByTestId("empty-add")).toBeVisible();
 
   // Salary: typing the amount should grow a block before saving.
-  await page.getByTestId("quick-Salary").first().click();
+  await page.getByTestId("add-income").click();
+  await page.getByTestId("name").fill("Salary");
   await page.getByTestId("amount").fill("30000");
   await expect(page.locator('[data-testid="block"][data-type="item"]')).toHaveCount(1, { timeout: 3000 });
   await page.getByTestId("save").click();
   await expect(page.getByTestId("item-row")).toHaveCount(1);
 
   // Rent appears as a block while typing, and shrinks "Free".
-  await page.getByTestId("quick-Rent").first().click();
+  await page.getByTestId("add-expense").click();
+  await page.getByTestId("name").fill("Rent");
   await page.getByTestId("amount").fill("12000");
   const rent = page.locator('[data-testid="block"][data-name="Rent"]');
   await expect(rent).toBeVisible({ timeout: 3000 });
@@ -51,7 +55,8 @@ test("quick-add salary and rent, the square fills in live and the plan persists"
 test("splits show as child blocks with an unsplit sliver", async ({ page }) => {
   await freshApp(page);
   await addItem(page, "Salary", "30000");
-  await page.getByTestId("quick-Groceries").first().click();
+  await page.getByTestId("add-expense").click();
+  await page.getByTestId("name").fill("Groceries");
   await page.getByTestId("amount").fill("6000");
   await page.getByTestId("add-split").first().click();
   await page.getByTestId("split-name").first().fill("Food");
@@ -71,7 +76,7 @@ test("timeline scrubbing changes the period and totals", async ({ page }) => {
   await expect(title).not.toHaveText(before!);
   await expect(page.getByTestId("period-surplus")).toContainText("30");
   // Keyboard on the scrubber.
-  await page.getByTestId("scrubber").focus();
+  await page.getByTestId("filmstrip").focus();
   await page.keyboard.press("ArrowLeft");
   await expect(title).toHaveText(before!);
 });
@@ -96,25 +101,64 @@ test("duplicate as a what-if and compare shows the delta", async ({ page }) => {
   await expect(housingRow).toContainText("+");
 });
 
-test("plan items are grouped in cards and sort on every field, both ways", async ({ page }) => {
+test("plan items are grouped in cards, edit in place, and the cards collapse", async ({ page }) => {
   await freshApp(page);
   await addItem(page, "Salary", "30000");
   await addItem(page, "Rent", "12000");
   await addItem(page, "Groceries", "6000");
   await expect(page.getByTestId("group-income").getByTestId("item-row")).toHaveCount(1);
   await expect(page.getByTestId("group-expense").getByTestId("item-row")).toHaveCount(2);
-  // Default: amount descending → Rent first.
+  // Largest first → Rent before Groceries.
   await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText("Rent");
-  await page.getByTestId("sort-dir").click();
+  // Clicking a row opens the editor in place, inside the same card; the other rows stay put.
+  await page.getByTestId("group-expense").getByTestId("item-row").filter({ hasText: "Groceries" }).click();
+  await expect(page.getByTestId("group-expense").getByTestId("item-form")).toBeVisible();
+  await expect(page.getByTestId("group-expense").getByTestId("item-row")).toHaveCount(1);
+  await page.getByTestId("amount").fill("13000");
+  await page.getByTestId("save").click();
   await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText("Groceries");
-  // Every field is offered.
-  await page.getByText("Sort by").locator("..").getByRole("button", { name: /Amount/ }).click();
-  const options = page.getByRole("option");
-  await expect(options).toHaveText(["Amount", "Name", "Category", "Frequency", "Starts", "Ends"]);
-  await options.filter({ hasText: "Name" }).click();
-  await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText("Groceries");
+  // Escape cancels an edit without saving.
+  await page.getByTestId("group-expense").getByTestId("item-row").first().click();
+  await page.getByTestId("amount").fill("1");
+  await page.getByTestId("amount").press("Escape");
+  await expect(page.getByTestId("item-form")).toHaveCount(0);
+  await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText(/13[ ,]000/);
   // Collapse hides the rows but keeps the add button.
   await page.getByTestId("toggle-expense").click();
   await expect(page.getByTestId("group-expense").getByTestId("item-row")).toHaveCount(0);
   await expect(page.getByTestId("add-expense")).toBeVisible();
+});
+
+test("both view, the runway from a starting balance, and the filmstrip timeline", async ({ page }) => {
+  await freshApp(page);
+  await addItem(page, "Salary", "30000");
+  await addItem(page, "Rent", "12000");
+  await page.getByRole("button", { name: "Both", exact: true }).click();
+  await expect(page.locator('[data-testid="block"][data-type="side"]')).toHaveCount(2);
+  await expect(page.locator('[data-testid="block"][data-name="Rent"]')).toBeVisible();
+  // Surplus plan: the lump sum grows.
+  await expect(page.getByTestId("runway-verdict")).toContainText("grows");
+  await page.getByTestId("starting-balance").click();
+  await page.getByTestId("starting-balance-input").fill("50000");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("starting-balance")).toContainText("50");
+  // Make the plan a deficit: it runs out.
+  await page.locator('[data-testid="block"][data-name="Rent"]').first().click();
+  await page.getByTestId("amount").fill("40000");
+  await page.getByTestId("save").click();
+  await expect(page.getByTestId("runway-verdict")).toContainText("runs out");
+  // Filmstrip: many months, future ones dashed, clicking one scrubs.
+  // Filmstrip fits its width: a window of months, never a horizontal scroll.
+  const squares = page.getByTestId("mini-square");
+  expect(await squares.count()).toBeGreaterThan(8);
+  const fits = await page.getByTestId("filmstrip").evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  expect(fits).toBe(true);
+  const docFits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(docFits).toBe(true);
+  const title = page.getByTestId("period-title");
+  const before = await title.textContent();
+  const target = await squares.nth(10).getAttribute("data-period");
+  await squares.nth(10).click();
+  await expect(title).not.toHaveText(before!);
+  await expect(page.locator(`[data-testid="mini-square"][data-period="${target}"]`)).toHaveAttribute("aria-pressed", "true");
 });

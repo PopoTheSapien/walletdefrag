@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CornerDownRight, Plus, Trash2, X } from "lucide-react";
 import {
   FREQUENCIES, QUICK_ADDS, addMonthsOn, findCategoryByName, guessCategoryName, monthlyEquivalent, parseISO, parseMoneyInput,
@@ -7,8 +7,7 @@ import {
 import { LOCALE, fmtMoney } from "../lib/format";
 import { draftAmount, newSplitDraft, type ItemDraft, type Problems, type SplitDraft } from "../store/draft";
 import { useActiveProject, useStore } from "../store/useStore";
-import { Button, Combobox, DatePicker, Field, IconButton, MoneyInput, Segmented, Select, TextInput, cx, type ComboOption, type ComboPick } from "./ui";
-import { QuickAdd } from "./QuickAdd";
+import { Button, Combobox, DatePicker, Field, IconButton, MoneyInput, Select, TextInput, cx, type ComboOption, type ComboPick } from "./ui";
 
 const MONTHLY_KINDS: Frequency[] = ["monthly", "quarterly", "yearly"];
 
@@ -16,27 +15,21 @@ export function Swatch({ hue, className }: { hue: number; className?: string }) 
   return <span aria-hidden className={cx("inline-block w-3 h-3 rounded-[3px] shrink-0", className)} style={{ background: `oklch(var(--block-l) var(--block-c) ${hue})` }} />;
 }
 
-export function ItemForm() {
+/** Inline editor for one item; rendered in place inside its group card. */
+export function ItemEditor() {
   const draft = useStore((s) => s.draft);
   const setDraft = useStore((s) => s.setDraft);
   const cancelDraft = useStore((s) => s.cancelDraft);
   const saveDraft = useStore((s) => s.saveDraft);
   const deleteItem = useStore((s) => s.deleteItem);
   const editingId = useStore((s) => s.editingId);
-  const startNew = useStore((s) => s.startNew);
   const project = useActiveProject();
   const [problems, setProblems] = useState<Problems>({});
 
-  if (!project) return null;
-  if (!draft) {
-    return (
-      <div className="p-4 flex flex-col gap-3">
-        <p className="text-sm text-muted">Start from a common item, or a blank one.</p>
-        <QuickAdd />
-        <Button onClick={() => startNew()} className="self-start"><Plus size={14} />Blank item</Button>
-      </div>
-    );
-  }
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => { formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [editingId]);
+
+  if (!project || !draft) return null;
 
   const code = project.currency;
   const cats = project.categories.filter((c) => c.kind === draft.kind);
@@ -86,10 +79,6 @@ export function ItemForm() {
     if (pick.kind === "option") setDraft({ categoryId: pick.option.value, categoryName: pick.option.label, categoryAuto: false });
     else setDraft({ categoryId: null, categoryName: pick.value, categoryAuto: false });
   };
-  const onKind = (kind: Kind) => setDraft((d) => {
-    const same = project.categories.find((c) => c.id === d.categoryId && c.kind === kind);
-    return { ...d, kind, categoryId: same?.id ?? null, categoryName: same?.name ?? "", categoryAuto: true };
-  });
   const submit = (e: React.FormEvent) => { e.preventDefault(); setProblems(saveDraft().problems); };
 
   const dayOptions = [
@@ -100,12 +89,11 @@ export function ItemForm() {
   const dayValue = draft.dayOfMonth === null ? "same" : String(draft.dayOfMonth);
 
   return (
-    <form onSubmit={submit} className="p-4 flex flex-col gap-4" data-testid="item-form" noValidate>
-      {!editingId && <QuickAdd />}
-      <Segmented value={draft.kind} onChange={onKind} className="self-start" options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]} />
+    <form ref={formRef} onSubmit={submit} className="p-3 flex flex-col gap-3 bg-[color:var(--editor-bg)]" data-testid="item-form" noValidate
+      onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); cancelDraft(); } }}>
 
       <Field label="Name" error={problems.name}>
-        <Combobox autoFocus value={draft.name} onChange={onName} onPick={onNamePick} options={nameOptions} error={!!problems.name}
+        <Combobox autoFocus testId="name" value={draft.name} onChange={onName} onPick={onNamePick} options={nameOptions} error={!!problems.name}
           placeholder={draft.kind === "income" ? "e.g. Salary" : "e.g. Rent"} createLabel={(v) => `Use “${v}”`} />
       </Field>
 
@@ -153,9 +141,9 @@ export function ItemForm() {
 
       <SplitsEditor splits={draft.splits} onChange={(splits) => setDraft({ splits })} total={amount} code={code} problem={problems.splits} />
 
-      <div className="flex items-center gap-2 pt-3 border-t border-border">
-        <Button variant="primary" type="submit" data-testid="save">{editingId ? "Save changes" : "Add to budget"}</Button>
-        <Button variant="ghost" onClick={cancelDraft}>Cancel</Button>
+      <div className="flex items-center gap-2 pt-3 border-t border-[color:var(--glass-line)]">
+        <Button variant="primary" type="submit" data-testid="save">{editingId ? "Save" : "Add"}</Button>
+        <Button variant="ghost" onClick={cancelDraft} data-testid="cancel">Cancel</Button>
         <div className="flex-1" />
         {editingId && <Button variant="danger" onClick={() => deleteItem(editingId)} data-testid="delete"><Trash2 size={14} />Delete</Button>}
       </div>

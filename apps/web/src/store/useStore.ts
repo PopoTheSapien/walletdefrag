@@ -8,6 +8,7 @@ import { db } from "./db";
 import { defaultCurrency } from "../lib/format";
 import { DRAFT_CATEGORY_ID, draftFromItem, draftFromQuickAdd, draftToItem, emptyDraft, previewItem, type ItemDraft, type Problems } from "./draft";
 import { emptyTxnDraft, previewTxn, txnDraftFromTxn, txnDraftToTxn, type TxnDraft, type TxnProblems } from "./txnDraft";
+import type { View } from "../lib/treemap";
 
 export const APP_NAME = "WalletDefrag";
 
@@ -22,7 +23,7 @@ interface State {
   comparing: boolean;
   compareId: string | null;
   period: PeriodKey;
-  view: Kind;
+  view: View;
   section: Section;
   panel: Panel;
   draft: ItemDraft | null;
@@ -45,7 +46,8 @@ interface State {
   setComparing: (on: boolean) => void;
   setCompareId: (id: string | null) => void;
   setPeriod: (p: PeriodKey) => void;
-  setView: (v: Kind) => void;
+  setView: (v: View) => void;
+  setStartingBalance: (minor: number) => void;
   setSection: (s: Section) => void;
   setPanel: (p: Panel) => void;
   setHover: (id: string | null) => void;
@@ -76,7 +78,7 @@ function persist(p: Project): void { void db.projects.put(p); }
 function setting(key: string, value: unknown): void { void db.settings.put({ key, value }); }
 
 function migrate(p: Project): Project {
-  return { ...p, accounts: p.accounts ?? [] };
+  return { ...p, accounts: p.accounts ?? [], startingBalance: p.startingBalance ?? 0 };
 }
 
 /** A hue as far as possible from the ones already in use. */
@@ -195,6 +197,7 @@ export const useStore = create<State>()((set, get) => {
     setCompareId: (id) => set({ compareId: id }),
     setPeriod: (period) => set({ period }),
     setView: (view) => set({ view }),
+    setStartingBalance: (minor) => { const p = active(); if (p) mutate(p.id, (x) => ({ ...x, startingBalance: minor })); },
     setSection: (section) => set({ section }),
     setPanel: (panel) => set({ panel }),
     setHover: (hoverItemId) => set({ hoverItemId }),
@@ -203,21 +206,21 @@ export const useStore = create<State>()((set, get) => {
       const project = active();
       const today = todayISO();
       const draft = preset && project ? draftFromQuickAdd(preset, project.categories, today) : emptyDraft(today, kind ?? "expense");
-      set({ draft, editingId: null, panel: "form", section: "plan", view: draft.kind });
+      set({ draft, editingId: null, panel: "form", section: "plan", view: get().view === "both" ? "both" : draft.kind });
     },
 
     startEdit: (itemId) => {
       const project = active();
       const item = project?.items.find((i) => i.id === itemId);
       if (!project || !item) return;
-      set({ draft: draftFromItem(item, project.categories, project.currency), editingId: itemId, panel: "form", section: "plan", view: item.kind });
+      set({ draft: draftFromItem(item, project.categories, project.currency), editingId: itemId, panel: "form", section: "plan", view: get().view === "both" ? "both" : item.kind });
     },
 
     setDraft: (patch) => {
       const d = get().draft;
       if (!d) return;
       const next = typeof patch === "function" ? patch(d) : { ...d, ...patch };
-      set({ draft: next, view: next.kind });
+      set({ draft: next, view: get().view === "both" ? "both" : next.kind });
     },
 
     cancelDraft: () => set({ draft: null, editingId: null, panel: "items" }),

@@ -3,6 +3,7 @@ import { Copy } from "lucide-react";
 import { compareProjects, periodLabel, planVsActual, projectPeriod, sortBy, toggleSort, type CompareRow, type PeriodProjection, type PlanVsActual, type Project, type SortSpec } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { useSize } from "../lib/useSize";
+import type { View } from "../lib/treemap";
 import { DRAFT_ID } from "../store/draft";
 import { useEffectiveProject, useEffectiveTransactions, useProject, useStore } from "../store/useStore";
 import { Segmented, Select, SortHeader, cx } from "./ui";
@@ -44,7 +45,7 @@ export function CompareView() {
     else setCompareId(v);
   };
   const box = Math.max(0, Math.min(width / 2 - 16, height - 64));
-  const totalOf = (p: PeriodProjection) => (view === "expense" ? Math.max(p.income, p.expense) : p.income);
+  const totalOf = (p: PeriodProjection) => (view === "expense" ? Math.max(p.income, p.expense) : view === "income" ? p.income : p.income + Math.max(p.income, p.expense));
   const maxT = Math.max(totalOf(pa), pb ? totalOf(pb) : 0, 1);
   const sizeFor = (p: PeriodProjection) => Math.round(box * Math.sqrt(totalOf(p) / maxT));
   const rows = cmp ? sortBy(cmp.categories, (r) => (sort.key === "a" ? r.a : sort.key === "b" ? r.b : sort.key === "delta" ? r.delta : sort.key === "kind" ? r.kind : r.name), sort.dir) : [];
@@ -56,7 +57,7 @@ export function CompareView() {
     <div className="h-full flex flex-col gap-4 min-h-0" data-testid="compare-view">
       <div className="flex items-center gap-3 flex-wrap">
         <h1 className="text-xl font-semibold tracking-tight">{periodLabel(period, LOCALE, "long")}</h1>
-        <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }]} />
+        <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }, { value: "both", label: "Both" }]} />
         <div className="flex-1" />
         <span className="text-sm text-muted">Compare with</span>
         <Select value={compareId} options={options} onChange={onPick} placeholder="Pick a budget" className="w-72" />
@@ -116,7 +117,7 @@ function TotalRow({ label, d, code, invert }: { label: string; d: { a: number; b
 }
 
 function Column({ project, proj, size, box, view, highlightId, onPick, actuals }: {
-  project: Project; proj: PeriodProjection; size: number; box: number; view: "income" | "expense"; highlightId?: string | null; onPick?: (id: string) => void; actuals?: PlanVsActual | null;
+  project: Project; proj: PeriodProjection; size: number; box: number; view: View; highlightId?: string | null; onPick?: (id: string) => void; actuals?: PlanVsActual | null;
 }) {
   return (
     <div className="flex flex-col gap-3 min-h-0">

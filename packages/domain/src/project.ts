@@ -4,6 +4,7 @@ import { type ISODate, todayISO } from "./dates";
 import { seedCategories } from "./defaults";
 import { newId } from "./id";
 import type { Item, Split } from "./item";
+import type { Money } from "./money";
 
 /** One complete budget. Several projects can exist and be compared. */
 export interface Project {
@@ -16,6 +17,8 @@ export interface Project {
   categories: Category[];
   items: Item[];
   accounts: Account[];
+  /** The lump sum the plan starts from, as at the current month. Optional; 0 when unset. */
+  startingBalance?: Money;
 }
 
 export function createProject(name: string, currencyCode: string, now: ISODate = todayISO()): Project {

@@ -1,11 +1,12 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
-import { type PeriodActuals, type PeriodProjection, periodLabel, planVsActual } from "@walletdefrag/domain";
+import { type PeriodActuals, type PeriodProjection, type Project, parseMoneyInput, periodLabel, periodOf, planVsActual, runway, todayISO } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { useSize } from "../lib/useSize";
 import { DRAFT_ID } from "../store/draft";
 import { useEffectiveProject, useEffectiveTransactions, useStore } from "../store/useStore";
-import { Button, Segmented, cx } from "./ui";
+import { Button, MoneyInput, Segmented, cx } from "./ui";
+import { minorToText } from "../store/draft";
 import { BudgetSquare } from "./BudgetSquare";
 
 export function Summary({ proj, code, compact, actual }: { proj: PeriodProjection; code: string; compact?: boolean; actual?: PeriodActuals | null }) {
@@ -33,6 +34,38 @@ export function Summary({ proj, code, compact, actual }: { proj: PeriodProjectio
   );
 }
 
+/** "Starting with R X · runs out Apr 2027": the lump-sum runway, with the figure editable in place. */
+export function RunwayLine({ project }: { project: Project }) {
+  const setStartingBalance = useStore((s) => s.setStartingBalance);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const now = periodOf(todayISO());
+  const opening = project.startingBalance ?? 0;
+  const rw = useMemo(() => runway(project, opening, now, 120), [project, opening, now]);
+  const code = project.currency;
+  const commit = () => { const v = parseMoneyInput(text, code); if (v !== null) setStartingBalance(v); setEditing(false); };
+  let verdict: { text: string; tone: "pos" | "neg" | "muted" };
+  if (rw.runsOutAt) verdict = rw.monthsLeft === 0 ? { text: "short from this month", tone: "neg" } : { text: `runs out ${periodLabel(rw.runsOutAt, LOCALE)} · ${rw.monthsLeft} month${rw.monthsLeft === 1 ? "" : "s"}`, tone: "neg" };
+  else if (rw.averageNet > 0) verdict = { text: `grows ${fmtMoney(rw.averageNet, code, { compact: true })} a month`, tone: "pos" };
+  else if (rw.averageNet < 0) verdict = { text: "lasts 10+ years", tone: "muted" };
+  else verdict = { text: "holds steady", tone: "muted" };
+  return (
+    <div className="flex items-center gap-2 text-sm" data-testid="runway">
+      <span className="text-muted">Starting with</span>
+      {editing ? (
+        <MoneyInput autoFocus className="!h-[30px] w-40 text-[13px]" currency={code} value={text} onChange={setText}
+          onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }} data-testid="starting-balance-input" />
+      ) : (
+        <button type="button" className="ctl ctl-sm ctl-ghost tnum font-medium -mx-1" onClick={() => { setText(minorToText(opening, code)); setEditing(true); }} data-testid="starting-balance" title="Change the starting balance">
+          {fmtMoney(opening, code, { compact: true })}
+        </button>
+      )}
+      <span className="text-muted">·</span>
+      <span className={cx("tnum", verdict.tone === "pos" && "text-pos", verdict.tone === "neg" && "text-neg", verdict.tone === "muted" && "text-muted")} data-testid="runway-verdict">{verdict.text}</span>
+    </div>
+  );
+}
+
 export function BudgetView() {
   const project = useEffectiveProject();
   const period = useStore((s) => s.period);
@@ -49,7 +82,7 @@ export function BudgetView() {
   const pva = useMemo(() => (project ? planVsActual(project, txns, period) : null), [project, txns, period]);
   const proj = pva?.plan ?? null;
   if (!project || !proj || !pva) return null;
-  const empty = view === "expense" ? proj.expense === 0 && proj.income === 0 : proj.income === 0;
+  const empty = view === "income" ? proj.income === 0 : proj.expense === 0 && proj.income === 0;
   const highlightId = draft ? draft.id ?? DRAFT_ID : hoverItemId;
 
   return (
@@ -58,19 +91,20 @@ export function BudgetView() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight" data-testid="period-title">{periodLabel(period, LOCALE, "long")}</h1>
           <p className="text-sm text-muted">{project.name}</p>
+          <div className="mt-2"><RunwayLine project={project} /></div>
         </div>
         <Summary proj={proj} code={project.currency} actual={pva.actual} />
       </div>
       <div className="flex items-center justify-between">
-        <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }]} />
-        <p className="text-xs text-muted">{view === "expense" ? "The square is this month's income. Blocks are what goes out; the dashed block is what is left." : "The square is this month's income, by source."}</p>
+        <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }, { value: "both", label: "Both" }]} />
+        <p className="text-xs text-muted">{view === "expense" ? "The square is this month's income. Blocks are what goes out; the dashed block is what is left." : view === "income" ? "The square is this month's income, by source." : "Top: where the month's money comes from. Bottom: where it goes, with what is left."}</p>
       </div>
       <div ref={ref} className="flex-1 min-h-0 grid place-items-center">
         {empty ? (
           <div className="grid place-items-center rounded-[8px] border border-dashed border-border" style={{ width: size, height: size }}>
             <div className="text-center flex flex-col items-center gap-3 px-6">
-              <p className="text-muted text-sm max-w-xs">{view === "expense" ? "No income or spending lands in this month yet." : "No income lands in this month yet."}</p>
-              <Button onClick={() => startNew(undefined, view)} data-testid="empty-add"><Plus size={14} />Add {view === "expense" ? "an expense" : "an income"}</Button>
+              <p className="text-muted text-sm max-w-xs">{view === "income" ? "No income lands in this month yet." : "No income or spending lands in this month yet."}</p>
+              <Button onClick={() => startNew(undefined, view === "income" ? "income" : "expense")} data-testid="empty-add"><Plus size={14} />Add {view === "income" ? "an income" : "an expense"}</Button>
             </div>
           </div>
         ) : (

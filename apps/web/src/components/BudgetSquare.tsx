@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { Kind, PeriodProjection, PlanVsActual, Project } from "@walletdefrag/domain";
+import type { PeriodProjection, PlanVsActual, Project } from "@walletdefrag/domain";
 import { fmtMoney } from "../lib/format";
 import { cx } from "./ui";
-import { buildTree, layoutTree, type LaidNode } from "../lib/treemap";
+import { buildTree, layoutTree, type LaidNode, type View } from "../lib/treemap";
 
 const EASE = [0.2, 0, 0, 1] as const;
 
@@ -24,11 +24,11 @@ function fillRatio(node: LaidNode, actuals: PlanVsActual | null | undefined): nu
 }
 
 export function BudgetSquare({ project, proj, view, size, highlightId, onPick, actuals }: {
-  project: Project; proj: PeriodProjection; view: Kind; size: number; highlightId?: string | null; onPick?: (itemId: string) => void; actuals?: PlanVsActual | null;
+  project: Project; proj: PeriodProjection; view: View; size: number; highlightId?: string | null; onPick?: (itemId: string) => void; actuals?: PlanVsActual | null;
 }) {
   const reduce = useReducedMotion();
   const nodes = useMemo(() => (size > 0 ? layoutTree(buildTree(project, proj, view), size) : []), [project, proj, view, size]);
-  const total = view === "expense" ? Math.max(proj.expense, proj.income) : proj.income;
+  const total = view === "expense" ? Math.max(proj.expense, proj.income) : view === "income" ? proj.income : proj.income + Math.max(proj.expense, proj.income);
   const [hover, setHover] = useState<LaidNode | null>(null);
   const [mouse, setMouse] = useState({ x: 0, y: 0 });
   const short = view === "expense" && proj.surplus < 0;
@@ -79,7 +79,7 @@ function Block({ node, t, code, ratio, highlighted, hovered, onEnter, onLeave, o
   const fillH = ratio === null ? 0 : Math.min(1, ratio) * h;
   const fillColor = free ? "var(--neg)" : `oklch(calc(var(--block-l) - 0.13) calc(var(--block-c) * 1.6) ${d.hue})`;
   const clipId = `clip-${d.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
-  const headerH = group ? (node.depth === 1 ? 22 : 18) : 0;
+  const headerH = group ? (node.depth === 1 || d.type === "side" ? 22 : 18) : 0;
   const showLabel = group ? h > 44 && w > 56 : w > 44 && h > 20;
   const showAmount = !group && h > 40 && w > 60 && node.value !== undefined;
   const label = showLabel ? fit(d.name, w - 12) : "";

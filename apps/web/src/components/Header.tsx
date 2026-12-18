@@ -1,4 +1,4 @@
-import { GitCompareArrows, X } from "lucide-react";
+import { GitCompareArrows, Receipt, X } from "lucide-react";
 import { APP_NAME, useStore } from "../store/useStore";
 import { Button } from "./ui";
 import { ProjectMenu } from "./ProjectMenu";
@@ -17,8 +17,11 @@ function Logo() {
 export function Header() {
   const comparing = useStore((s) => s.comparing);
   const setComparing = useStore((s) => s.setComparing);
+  const section = useStore((s) => s.section);
+  const setSection = useStore((s) => s.setSection);
+  const uncategorised = useStore((s) => s.transactions.reduce((n, t) => n + (t.categoryId === null ? 1 : 0), 0));
   return (
-    <header className="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-border bg-surface">
+    <header className="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-border glass-bar relative z-10">
       <div className="flex items-center gap-2 pr-1">
         <Logo />
         <span className="font-semibold tracking-tight">{APP_NAME}</span>
@@ -26,6 +29,11 @@ export function Header() {
       <div className="w-px h-5 bg-border" />
       <ProjectMenu />
       <div className="flex-1" />
+      <Button variant={section === "actuals" ? "primary" : "default"} onClick={() => setSection(section === "actuals" ? "plan" : "actuals")} data-testid="toggle-actuals">
+        <Receipt size={16} />
+        Actuals
+        {uncategorised > 0 && <span className="text-[11px] tnum px-1.5 py-0.5 rounded-[4px] bg-accent text-accent-ink" title="Uncategorised transactions">{uncategorised}</span>}
+      </Button>
       <Button variant={comparing ? "primary" : "default"} onClick={() => setComparing(!comparing)} data-testid="compare-toggle">
         {comparing ? <X size={16} /> : <GitCompareArrows size={16} />}
         {comparing ? "Exit compare" : "Compare"}

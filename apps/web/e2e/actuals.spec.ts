@@ -9,8 +9,10 @@ async function freshApp(page: Page) {
   await expect(page.getByTestId("project-menu")).toBeVisible();
 }
 
-async function addItem(page: Page, quick: string, amount: string) {
-  await page.getByTestId(`quick-${quick}`).first().click();
+const KIND: Record<string, "income" | "expense"> = { Salary: "income", Rent: "expense", Groceries: "expense" };
+async function addItem(page: Page, name: string, amount: string) {
+  await page.getByTestId(`add-${KIND[name] ?? "expense"}`).click();
+  await page.getByTestId("name").fill(name);
   await page.getByTestId("amount").fill(amount);
   await page.getByTestId("save").click();
   await expect(page.getByTestId("item-list")).toBeVisible();
@@ -20,7 +22,7 @@ test("add a transaction with an inline account; the block fills as you type", as
   await freshApp(page);
   await addItem(page, "Salary", "30000");
   await addItem(page, "Rent", "12000");
-  await page.getByText("Actuals").click();
+  await page.getByTestId("toggle-actuals").click();
   await page.getByTestId("txn-add").click();
   // No accounts yet: the form offers to create one in place.
   await expect(page.getByTestId("new-account")).toBeVisible();
@@ -36,7 +38,7 @@ test("add a transaction with an inline account; the block fills as you type", as
   await expect(page.getByTestId("txn-row")).toHaveCount(1);
   await expect(page.getByTestId("summary-actual")).toContainText("out");
   await page.reload();
-  await page.getByText("Actuals").click();
+  await page.getByTestId("toggle-actuals").click();
   await expect(page.getByTestId("txn-row")).toHaveCount(1);
 });
 
@@ -45,7 +47,7 @@ test("import a CSV statement, auto-categorise, and skip duplicates on re-import"
   await addItem(page, "Salary", "32000");
   await addItem(page, "Rent", "11500");
   await addItem(page, "Groceries", "6000");
-  await page.getByText("Actuals").click();
+  await page.getByTestId("toggle-actuals").click();
   await page.getByTestId("txn-import").click();
   await page.getByTestId("account-name").fill("Cheque");
   await page.getByTestId("create-account").click();
@@ -69,7 +71,7 @@ test("import a CSV statement, auto-categorise, and skip duplicates on re-import"
 
 test("transaction columns all sort both ways", async ({ page }) => {
   await freshApp(page);
-  await page.getByText("Actuals").click();
+  await page.getByTestId("toggle-actuals").click();
   await page.getByTestId("txn-import").click();
   await page.getByTestId("account-name").fill("Cheque");
   await page.getByTestId("create-account").click();

@@ -1,23 +1,22 @@
-import { useMemo } from "react";
+import { X } from "lucide-react";
 import { useStore } from "../store/useStore";
-import { Segmented } from "./ui";
+import { IconButton } from "./ui";
 import { ItemsPanel } from "./ItemsPanel";
 import { ActualsPanel } from "./ActualsPanel";
 
 export function SidePanel() {
   const section = useStore((s) => s.section);
   const setSection = useStore((s) => s.setSection);
-  const transactions = useStore((s) => s.transactions);
-  const uncategorised = useMemo(() => transactions.filter((t) => t.categoryId === null).length, [transactions]);
+  if (section === "plan") return <ItemsPanel />;
   return (
-    <div className="h-full flex flex-col">
-      <div className="px-4 pt-4 pb-2 shrink-0 flex items-center justify-between">
-        <Segmented value={section} onChange={setSection} options={[
-          { value: "plan", label: "Plan" },
-          { value: "actuals", label: <>Actuals{uncategorised > 0 && <span className="ml-1 text-[11px] tnum px-1.5 py-0.5 rounded-[4px] bg-accent text-accent-ink" title="Uncategorised transactions">{uncategorised}</span>}</> },
-        ]} />
+    <div className="h-full min-h-0 overflow-auto flex flex-col pl-10 pr-4 py-4">
+      <div className="sheet my-auto flex flex-col" data-testid="actuals-sheet">
+        <div className="flex items-center gap-3 px-3 pt-3 pb-2">
+          <span className="font-medium flex-1">Actuals</span>
+          <IconButton size="sm" label="Back to the plan" onClick={() => setSection("plan")} data-testid="close-actuals"><X size={16} /></IconButton>
+        </div>
+        <ActualsPanel />
       </div>
-      <div className="flex-1 min-h-0">{section === "plan" ? <ItemsPanel /> : <ActualsPanel />}</div>
     </div>
   );
 }

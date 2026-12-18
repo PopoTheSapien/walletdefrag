@@ -1,5 +1,5 @@
 import { createProject, projectPeriod, findCategoryByName, type Item } from "@walletdefrag/domain";
-import { buildTree, layoutTree, totalOf } from "./treemap";
+import { buildTree, layoutMini, layoutTree, totalOf } from "./treemap";
 
 function fixture() {
   const p = createProject("T", "ZAR", "2026-12-18");
@@ -48,6 +48,26 @@ describe("treemap", () => {
     }
     const free = nodes.find((n) => n.data.type === "free")!;
     expect(free.x1 - free.x0).toBeGreaterThan(100);
+  });
+  it("both view stacks income above spending and keeps free space", () => {
+    const p = fixture();
+    const proj = projectPeriod(p, "2027-02");
+    const root = buildTree(p, proj, "both");
+    expect(root.children!.map((c) => c.type)).toEqual(["side", "side"]);
+    expect(totalOf(root)).toBe(proj.income * 2);
+    const nodes = layoutTree(root, 400);
+    const sides = nodes.filter((n) => n.data.type === "side");
+    expect(sides[0]!.data.id).toBe("side:in");
+    expect(sides[0]!.y1).toBeLessThanOrEqual(sides[1]!.y0 + 0.01);
+    expect(sides[0]!.x1 - sides[0]!.x0).toBeCloseTo(400, 0);
+    expect(nodes.some((n) => n.data.type === "free")).toBe(true);
+  });
+  it("mini layout gives leaves only and fills the square", () => {
+    const p = fixture();
+    const leaves = layoutMini(buildTree(p, projectPeriod(p, "2027-02"), "expense"), 48);
+    expect(leaves.every((n) => !n.children)).toBe(true);
+    const area = leaves.reduce((t, n) => t + (n.x1 - n.x0) * (n.y1 - n.y0), 0);
+    expect(area).toBeGreaterThan(48 * 48 * 0.85);
   });
   it("income view shows income sources only", () => {
     const p = fixture();

@@ -52,6 +52,10 @@
   }
 }
 
+/* Frosted glass everywhere: every surface is translucent and blurs what is behind it. */
+:root { --surface-glass: color-mix(in oklab, var(--surface) 62%, transparent); --surface-glass-2: color-mix(in oklab, var(--surface) 84%, transparent); --blur: blur(14px) saturate(1.3); }
+.frost { background: var(--surface-glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+
 html, body, #root { height: 100%; }
 body { margin: 0; font-family: var(--font-sans); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 14px; }
 * { box-sizing: border-box; }
@@ -63,46 +67,71 @@ input { font: inherit; color: inherit; }
 /* One control style for everything that sits together. */
 .ctl {
   height: 36px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border);
-  background: var(--surface); color: var(--ink); font-size: 14px; line-height: 1;
+  background: var(--surface-glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); color: var(--ink); font-size: 14px; line-height: 1;
   transition: background 120ms, border-color 120ms, color 120ms, box-shadow 120ms;
 }
-.ctl:hover { background: var(--surface-2); }
+.ctl:hover { background: var(--surface-glass-2); }
 .ctl:focus-visible, .ctl:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ctl:disabled { opacity: 0.5; pointer-events: none; }
 .ctl-sm { height: 30px; padding: 0 10px; font-size: 13px; }
 .ctl-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .ctl-primary:hover { background: var(--accent); filter: brightness(1.06); }
-.ctl-ghost { background: transparent; border-color: transparent; }
-.ctl-ghost:hover { background: var(--surface-2); }
+.ctl-ghost { background: transparent; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ctl-ghost:hover { background: var(--surface-glass); }
 .ctl-danger { color: var(--neg); }
 .ctl-input { display: flex; align-items: center; gap: 8px; padding: 0 10px; cursor: text; }
-.ctl-input:hover { background: var(--surface); }
+.ctl-input:hover { background: var(--surface-glass); }
 .ctl-input input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; height: 100%; padding: 0; }
 .ctl-input.is-error { border-color: var(--neg); }
 
-.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius); background: color-mix(in oklab, var(--surface-2) 55%, transparent); border: 1px solid var(--border); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
 .seg-item { height: 28px; padding: 0 12px; border-radius: calc(var(--radius) - 3px); font-size: 13px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; transition: background 120ms, color 120ms; }
 .seg-item:hover { color: var(--ink); }
-.seg-item[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px oklch(0 0 0 / 0.1); }
+.seg-item[aria-pressed="true"] { background: var(--surface-glass-2); color: var(--ink); box-shadow: 0 1px 2px oklch(0 0 0 / 0.1); }
 .seg-sm .seg-item { height: 24px; padding: 0 10px; font-size: 12px; }
 
-.menu { border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); padding: 4px; }
+.menu { border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-glass-2); backdrop-filter: blur(24px) saturate(1.3); -webkit-backdrop-filter: blur(24px) saturate(1.3); box-shadow: var(--shadow); padding: 4px; }
 .menu-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border-radius: calc(var(--radius) - 3px); font-size: 14px; color: var(--ink); }
-.menu-item:hover, .menu-item.is-hl { background: var(--surface-2); }
+.menu-item:hover, .menu-item.is-hl { background: color-mix(in oklab, var(--surface-2) 70%, transparent); }
 .menu-item.is-active { color: var(--accent); }
 .menu-sep { height: 1px; background: var(--border); margin: 4px 2px; }
 
-.card { border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.card { border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+
+/* Glass: translucent, tinted by --tint, blurred backdrop so the balance wave shows through. */
+:root { --glass-base: oklch(1 0 0 / 0.55); --glass-line: oklch(0 0 0 / 0.07); --glass-edge: oklch(1 0 0 / 0.75); --glass-tint-mix: 14%; }
+@media (prefers-color-scheme: dark) { :root { --glass-base: oklch(0.27 0.01 260 / 0.45); --glass-line: oklch(1 0 0 / 0.08); --glass-edge: oklch(1 0 0 / 0.14); --glass-tint-mix: 22%; } }
+.glass {
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--tint, var(--accent)) var(--glass-tint-mix), var(--glass-base));
+  border: 1px solid color-mix(in oklab, var(--tint, var(--accent)) 30%, var(--glass-edge));
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 10px 30px oklch(0 0 0 / 0.07);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+.glass-row:hover { background: color-mix(in oklab, var(--tint, var(--accent)) 10%, transparent); }
+.glass-row.is-selected { background: color-mix(in oklab, var(--accent) 16%, transparent); }
+.sheet { border-radius: var(--radius); background: color-mix(in oklab, var(--surface) 55%, transparent); border: 1px solid var(--border); box-shadow: inset 0 1px 0 var(--glass-edge), 0 10px 30px oklch(0 0 0 / 0.06); backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); }
+:root { --editor-bg: oklch(1 0 0 / 0.5); }
+@media (prefers-color-scheme: dark) { :root { --editor-bg: oklch(0 0 0 / 0.2); } }
+.glass-bar { background: color-mix(in oklab, var(--surface) 60%, transparent); backdrop-filter: blur(20px) saturate(1.3); -webkit-backdrop-filter: blur(20px) saturate(1.3); }
 
 table.list { width: 100%; border-collapse: collapse; }
-table.list th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+table.list th { position: sticky; top: 0; background: var(--surface-glass-2); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); z-index: 1; }
 table.list th button { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; font-size: 12px; font-weight: 500; color: var(--muted); border-radius: calc(var(--radius) - 3px); white-space: nowrap; }
 table.list th button:hover { color: var(--ink); background: var(--surface-2); }
 table.list th button.is-active { color: var(--ink); }
 table.list td { padding: 7px 8px; border-top: 1px solid var(--border); font-size: 13px; white-space: nowrap; }
 table.list tr.row { cursor: pointer; }
-table.list tr.row:hover td { background: var(--surface-2); }
-table.list tr.row.is-selected td { background: color-mix(in oklch, var(--accent) 10%, var(--surface)); }
+table.list tr.row:hover td { background: color-mix(in oklab, var(--surface-2) 60%, transparent); }
+table.list tr.row.is-selected td { background: color-mix(in oklab, var(--accent) 10%, var(--surface)); }
+
+.ambient { position: absolute; inset: 0; pointer-events: none; overflow: hidden; background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 6%, var(--bg)) 0%, var(--bg) 45%, color-mix(in oklab, var(--pos) 5%, var(--bg)) 100%); }
+.ambient i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.22; }
+.ambient .a1 { width: 48vw; height: 48vw; left: -16vw; top: -20vw; background: var(--accent); }
+.ambient .a2 { width: 40vw; height: 40vw; right: -14vw; bottom: -18vw; background: var(--pos); }
+.ambient .a3 { display: none; }
+@media (prefers-color-scheme: dark) { .ambient i { opacity: 0.16; } }
 
 .block-label { fill: var(--block-ink); pointer-events: none; }
 .block-free { fill: none; stroke: var(--border); stroke-dasharray: 4 4; }

@@ -153,9 +153,9 @@ export function Select<T extends string>({ value, options, onChange, placeholder
 export interface ComboOption { value: string; label: string; hint?: string }
 export type ComboPick = { kind: "option"; option: ComboOption } | { kind: "create"; value: string };
 
-export function Combobox({ value, onChange, onPick, options, placeholder, allowCreate = true, createLabel, error, autoFocus, className, leading }: {
+export function Combobox({ value, onChange, onPick, options, placeholder, allowCreate = true, createLabel, error, autoFocus, className, leading, testId }: {
   value: string; onChange: (text: string) => void; onPick: (pick: ComboPick) => void; options: ComboOption[]; placeholder?: string;
-  allowCreate?: boolean; createLabel?: (v: string) => string; error?: boolean; autoFocus?: boolean; className?: string; leading?: ReactNode;
+  allowCreate?: boolean; createLabel?: (v: string) => string; error?: boolean; autoFocus?: boolean; className?: string; leading?: ReactNode; testId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [hl, setHl] = useState(0);
@@ -182,12 +182,15 @@ export function Combobox({ value, onChange, onPick, options, placeholder, allowC
       <label className={cx("ctl ctl-input", error && "is-error")}>
         {leading}
         <input
-          role="combobox" aria-expanded={open} aria-autocomplete="list" autoComplete="off" autoFocus={autoFocus}
+          role="combobox" aria-expanded={open} aria-autocomplete="list" autoComplete="off" autoFocus={autoFocus} data-testid={testId}
           value={value} placeholder={placeholder}
           onChange={(e) => { onChange(e.target.value); setOpen(true); setHl(0); }}
-          onFocus={() => setOpen(true)} onKeyDown={onKey}
+          onKeyDown={onKey}
         />
-        <ChevronDown size={16} className="shrink-0 text-muted" />
+        <button type="button" tabIndex={-1} aria-label={open ? "Hide suggestions" : "Show suggestions"} className="shrink-0 text-muted hover:text-ink flex items-center"
+          onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+          <ChevronDown size={16} className={cx("transition-transform", open && "rotate-180")} />
+        </button>
       </label>
     }>
       <ul role="listbox" className="max-h-64 overflow-y-auto">
