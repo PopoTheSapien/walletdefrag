@@ -181,3 +181,19 @@ test("switch an item off and it leaves the square but stays in the card", async 
   await row.getByTestId("item-switch").click();
   await expect(page.locator('[data-testid="block"][data-type="item"][data-name="Groceries"]')).toBeVisible();
 });
+
+test("hovering a flow stream shows a readout with its amount and share", async ({ page }) => {
+  await freshApp(page);
+  await addItem(page, "Salary", "30000");
+  await addItem(page, "Rent", "12000");
+  await page.getByRole("button", { name: "Flow", exact: true }).click();
+  await expect(page.getByTestId("flow-view")).toBeVisible();
+  const node = page.getByTestId("flow-node").first();
+  await node.hover();
+  const readout = page.getByTestId("flow-readout");
+  await expect(readout).toBeVisible();
+  await expect(readout).toContainText(/30[ ,]000/);
+  await expect(readout).toContainText("%");
+  await page.mouse.move(5, 5);
+  await expect(readout).toHaveCount(0);
+});

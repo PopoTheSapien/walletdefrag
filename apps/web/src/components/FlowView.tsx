@@ -28,6 +28,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   width: number; height: number; highlightId?: string | null; onPick?: (itemId: string) => void;
 }) {
   const [hover, setHover] = useState<string | null>(null);
+  const [pt, setPt] = useState<{ x: number; y: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const setFlowWindow = useStore((s) => s.setFlowWindow);
   const startOneOff = useStore((s) => s.startOneOff);
@@ -132,6 +133,20 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
     el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, [period]);
 
+  // The readout under the pointer: which stream, how much, what share of the month.
+  const readout = useMemo(() => {
+    if (!hover) return null;
+    for (const f of model.flows) {
+      const n = [...f.sources, f.month, ...f.sinks].find((x) => x.id === hover);
+      if (!n) continue;
+      const inflow = f.sources.includes(n);
+      const total = f.month.value;
+      const pct = n === f.month || total <= 0 ? null : Math.round((n.value / total) * 100);
+      return { f, n, inflow, pct };
+    }
+    return null;
+  }, [hover, model]);
+
   if (width <= 0 || height <= 0) return null;
   const active = hover ?? (highlightId ? `s:${highlightId}` : null);
   const isActive = (id: string) => !!active && (id === active || id.endsWith(active));
@@ -144,7 +159,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   const NodeRect = ({ n, x, bar }: { n: Node; x: number; bar?: boolean }) => {
     const h = Math.max(2, n.y1 - n.y0);
     return (
-      <g onMouseEnter={() => setHover(n.id)} onClick={() => { if (n.itemId && onPick) onPick(n.itemId); }} style={{ cursor: n.itemId ? "pointer" : "default" }}>
+      <g data-testid={bar ? "flow-bar" : "flow-node"} onMouseEnter={() => setHover(n.id)} onClick={() => { if (n.itemId && onPick) onPick(n.itemId); }} style={{ cursor: n.itemId ? "pointer" : "default" }}>
         <rect x={x} y={n.y0} width={NODE_W} height={h} rx={Math.min(NODE_W / 2, h / 2)} fill={bar ? "var(--flow-bar)" : tone(n.hue, n.neg, n.carry)}
           opacity={active && !isActive(n.id) ? 0.6 : 1} style={{ transition: "opacity 200ms, y 220ms, height 220ms" }} />
         {n.actual !== undefined && n.value > 0 && (
@@ -171,7 +186,8 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
     <div className="flex flex-col" style={{ width, height }} data-testid="flow-view">
       <div ref={scrollRef} className="relative overflow-x-auto overflow-y-hidden scroll-smooth flex-1 min-h-0" onScroll={report}>
       <div className="relative mx-auto" style={{ width: model.totalW, height: H }}>
-      <svg width={model.totalW} height={H} className="block" onMouseLeave={() => setHover(null)}>
+      <svg width={model.totalW} height={H} className="block" onMouseLeave={() => { setHover(null); setPt(null); }}
+        onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPt({ x: e.clientX - r.left, y: e.clientY - r.top }); }}>
         <defs>
           {model.flows.flatMap((f) => f.links).concat(model.carries).map((l) => {
             const a = l.from.id.endsWith(":m") ? "var(--flow-mid)" : tone(l.hue, l.neg, l.carry);
@@ -226,6 +242,30 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
           <Plus size={13} className="text-muted" />One-off
         </button>
       ))}
+      {readout && pt && (() => {
+        const { f, n, inflow, pct } = readout;
+        const el = scrollRef.current;
+        const visibleRight = (el?.scrollLeft ?? 0) + (el?.clientWidth ?? width);
+        const flip = pt.x + 230 > visibleRight;
+        return (
+          <div className="card absolute z-10 pointer-events-none px-2.5 py-1.5 text-xs whitespace-nowrap shadow-[var(--shadow)]" data-testid="flow-readout"
+            style={{ left: flip ? pt.x - 14 : pt.x + 14, top: Math.min(pt.y + 14, H - 70), transform: flip ? "translateX(-100%)" : undefined }}>
+            <div className="flex items-center gap-1.5 font-medium text-ink">
+              {n.hue !== null || n.carry || n.neg ? <i className="inline-block w-2 h-2 rounded-[2px]" style={{ background: tone(n.hue, n.neg, n.carry) }} /> : null}
+              {n.name}{n === f.month ? "" : ` · ${periodLabel(f.p, LOCALE)}`}
+            </div>
+            {n === f.month ? (
+              <div className="tnum text-muted mt-0.5">{fmtMoney(f.proj.income, code, { compact: true })} in · {fmtMoney(f.proj.expense, code, { compact: true })} out{f.closing !== null ? ` · ${fmtMoney(f.closing, code, { compact: true })} at the end` : ""}</div>
+            ) : (
+              <div className="tnum text-muted mt-0.5">
+                <span className={cx("font-semibold", n.neg ? "text-neg" : "text-ink")}>{fmtMoney(n.value, code, { compact: true })}</span>
+                {pct !== null && <span> · {pct}% of what {inflow ? "comes in" : "goes out"}</span>}
+                {n.actual !== undefined && <span> · so far {fmtMoney(n.actual, code, { compact: true })}</span>}
+              </div>
+            )}
+          </div>
+        );
+      })()}
       </div>
       {model.flows.length > 0 && model.flows.every((f) => f.sources.length === 0 && f.sinks.length === 0) && (
         <div className="absolute inset-0 grid place-items-center text-sm text-muted">Nothing flows yet. Add income and spending on the left.</div>
