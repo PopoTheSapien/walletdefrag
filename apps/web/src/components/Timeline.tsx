@@ -104,7 +104,7 @@ export function Timeline() {
   const svgH = TOP + CHART_H + LABEL_H + 8;
 
   return (
-    <div className="shrink-0 border-t border-border glass-bar px-4 pt-2 pb-2 flex flex-col gap-1" data-testid="timeline">
+    <div className="shrink-0 border-b border-border glass-bar px-4 pt-2 pb-2 flex flex-col gap-1" data-testid="timeline">
       {/* The one line of figures: the month in view and the runway. */}
       <div className="flex items-center gap-x-2.5 gap-y-0 flex-wrap min-h-7">
         <div className="flex items-center gap-0.5 shrink-0 -ml-1">

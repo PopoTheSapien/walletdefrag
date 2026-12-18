@@ -20,8 +20,8 @@ export function App() {
         <div className="relative h-full grid grid-cols-[560px_minmax(0,1fr)]">
           <aside className="min-h-0"><SidePanel /></aside>
           <section className="min-h-0 min-w-0 flex flex-col">
-            <div className="flex-1 min-h-0 px-6 pt-5 pb-3">{comparing ? <CompareView /> : <BudgetView />}</div>
             <Timeline />
+            <div className="flex-1 min-h-0 px-6 pt-3 pb-5">{comparing ? <CompareView /> : <BudgetView />}</div>
           </section>
         </div>
       </main>

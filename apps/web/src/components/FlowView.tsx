@@ -99,13 +99,16 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       const sinkDefs: Omit<Node, "y0" | "y1">[] = catsOf(m)
         .map((c) => ({ id: `${m.p}:c:${c.categoryId}`, name: cat(c.categoryId)?.name ?? "Category", value: c.amount, hue: cat(c.categoryId)?.hue ?? 40, actual: act?.categories.find((x) => x.categoryId === c.categoryId && x.kind === "expense")?.actual }));
       if (m.forward > 0) sinkDefs.push({ id: `${m.p}:out`, name: m.opening === null ? "Left over" : "Carried forward", value: m.forward, hue: null, carry: true });
-      // Stack from the top: inflow zone, then outflow zone. Side nodes sit level with their slot on the bar.
-      let y = PAD_Y;
+      // Stack: inflow zone, then outflow zone, centred in the height. Side nodes sit level with their slot on the bar.
+      const defs = [...srcDefs, ...sinkDefs];
+      const stackH = defs.reduce((t, d) => t + hOf(d.value), 0) + GAP * Math.max(0, defs.length - 1);
+      const top = PAD_Y + Math.max(0, (height - PAD_Y * 2 - stackH) / 2);
+      let y = top;
       const sources: Node[] = srcDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
       const splitY = y;
       const sinks: Node[] = sinkDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
-      const barBottom = Math.max(y - GAP, PAD_Y + 8);
-      const month: Node = { id: `${m.p}:m`, name: periodLabel(m.p, LOCALE), value: m.total, hue: null, y0: PAD_Y, y1: barBottom };
+      const barBottom = Math.max(y - GAP, top + 8);
+      const month: Node = { id: `${m.p}:m`, name: periodLabel(m.p, LOCALE), value: m.total, hue: null, y0: top, y1: barBottom };
       const links: Link[] = [
         ...sources.map((n): Link => ({ id: `${n.id}>m`, from: n, to: month, xa: x0 + SRC_X + NODE_W, xb: x0 + MONTH_X, y0a: n.y0, y1a: n.y1, y0b: n.y0, y1b: n.y1, hue: n.hue, neg: n.neg, carry: n.carry })),
         ...sinks.map((n): Link => ({ id: `m>${n.id}`, from: month, to: n, xa: x0 + MONTH_X + NODE_W, xb: x0 + SINK_X, y0a: n.y0, y1a: n.y1, y0b: n.y0, y1b: n.y1, hue: n.hue, carry: n.carry })),
@@ -167,6 +170,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   return (
     <div className="flex flex-col" style={{ width, height }} data-testid="flow-view">
       <div ref={scrollRef} className="relative overflow-x-auto overflow-y-hidden scroll-smooth flex-1 min-h-0" onScroll={report}>
+      <div className="relative mx-auto" style={{ width: model.totalW, height: H }}>
       <svg width={model.totalW} height={H} className="block" onMouseLeave={() => setHover(null)}>
         <defs>
           {model.flows.flatMap((f) => f.links).concat(model.carries).map((l) => {
@@ -222,6 +226,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
           <Plus size={13} className="text-muted" />One-off
         </button>
       ))}
+      </div>
       {model.flows.length > 0 && model.flows.every((f) => f.sources.length === 0 && f.sinks.length === 0) && (
         <div className="absolute inset-0 grid place-items-center text-sm text-muted">Nothing flows yet. Add income and spending on the left.</div>
       )}
