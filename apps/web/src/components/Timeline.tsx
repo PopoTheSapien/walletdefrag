@@ -7,7 +7,7 @@ import { minorToText } from "../store/draft";
 import { useEffectiveProject, useEffectiveTransactions, useStore } from "../store/useStore";
 import { Button, IconButton, MoneyInput, cx } from "./ui";
 
-const CHART_H = 76, LABEL_H = 18, GAP = 4, TOP = 16, MID_GAP = 6;
+const CHART_H = 76, LABEL_H = 18, GAP = 4, TOP = 16, PAIR_GAP = 2;
 
 /** "Starting with R X · runs out Apr 2027": the lump-sum runway, with the figure editable in place. */
 export function RunwayLine({ project }: { project: Project }) {
@@ -77,13 +77,11 @@ export function Timeline() {
   const maxOut = Math.max(0, ...cols.map((c) => c.proj.expense));
   const base = Math.max(1, maxIn, maxOut) / 150;
   const lg = (v: number) => (v > 0 ? Math.log2(1 + v / base) : 0);
-  const span = CHART_H - MID_GAP;
-  const units = lg(maxIn) + lg(maxOut);
-  const upH = units > 0 ? span * (lg(maxIn) / units) : span / 2;
-  const dnH = span - upH;
-  const hUp = (income: number) => (maxIn > 0 ? upH * (lg(income) / lg(maxIn)) : 0);
-  const hDn = (expense: number) => (maxOut > 0 ? dnH * (lg(expense) / lg(maxOut)) : 0);
-  const midY = TOP + upH + MID_GAP / 2;
+  // One scale for both bars, so income and spending stand side by side on the same footing.
+  const top = lg(Math.max(maxIn, maxOut));
+  const hOf = (v: number) => (top > 0 ? CHART_H * (lg(v) / top) : 0);
+  const barW = Math.max(1, (colW - PAIR_GAP) / 2);
+  const baseY = TOP + CHART_H;
   const x0 = (i: number) => i * (colW + GAP);
   const cxOf = (i: number) => x0(i) + colW / 2;
 
@@ -155,8 +153,8 @@ export function Timeline() {
               </g>
             );
           })()}
-          {/* The middle line: income stands on it, spending stands on the bottom edge and rises towards it. */}
-          <line x1={0} x2={width} y1={midY} y2={midY} stroke="var(--border)" />
+          {/* The baseline both bars stand on. */}
+          <line x1={0} x2={width} y1={baseY + 0.5} y2={baseY + 0.5} stroke="var(--border)" />
           {cols.map(({ p, proj }, i) => {
             const x = x0(i);
             const future = p > now;
@@ -166,15 +164,16 @@ export function Timeline() {
             const deficit = proj.surplus < 0;
             const { m, y } = periodParts(p);
             const showYear = m === 1 || i === 0;
-            const inH = hUp(proj.income), outH = hDn(proj.expense);
-            const yUp = midY - MID_GAP / 2 - inH, yDn = TOP + CHART_H - outH;
-            const rx = Math.min(4, colW / 2);
+            const inH = hOf(proj.income), outH = hOf(proj.expense);
+            const yUp = baseY - inH, yDn = baseY - outH;
+            const xOut = x + barW + PAIR_GAP;
+            const rx = Math.min(3, barW / 2);
             return (
               <g key={p} data-testid="mini-square" data-period={p} aria-pressed={selected} role="button" style={{ cursor: "pointer" }} opacity={future && !selected ? 0.9 : 1}>
                 {peeked && <rect x={x - 2} y={TOP - 4} width={colW + 4} height={CHART_H + 8} rx={6} fill="var(--accent)" opacity={0.06} />}
-                {inH > 0 && <rect x={x} y={yUp} width={colW} height={inH} rx={rx} fill="var(--pos)" opacity={0.7} style={{ transition: "y 200ms, height 200ms" }} />}
-                {outH > 0 && <rect x={x} y={yDn} width={colW} height={outH} rx={rx} fill="var(--neg)" opacity={0.6} style={{ transition: "y 200ms, height 200ms" }} />}
-                {deficit && <rect x={x} y={yDn - 4.5} width={colW} height={2.5} rx={1.25} fill="var(--neg)" />}
+                {inH > 0 && <rect x={x} y={yUp} width={barW} height={inH} rx={rx} fill="var(--pos)" opacity={0.7} style={{ transition: "y 200ms, height 200ms" }} />}
+                {outH > 0 && <rect x={xOut} y={yDn} width={barW} height={outH} rx={rx} fill="var(--neg)" opacity={0.6} style={{ transition: "y 200ms, height 200ms" }} />}
+                {deficit && <rect x={xOut} y={yDn - 4.5} width={barW} height={2.5} rx={1.25} fill="var(--neg)" />}
                 {runsOut && <rect x={x - 1} y={TOP - 3} width={colW + 2} height={CHART_H + 6} rx={6} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="3 3" />}
                 {(showYear || showMonths) && (
                   <text x={x + colW / 2} y={TOP + CHART_H + 14} textAnchor="middle" fontSize={10} fontWeight={showYear || selected ? 600 : 400}
