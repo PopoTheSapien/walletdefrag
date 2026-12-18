@@ -7,6 +7,8 @@ async function freshApp(page: Page) {
   // Every test runs in a fresh browser context, so storage starts empty.
   await page.goto("/");
   await expect(page.getByTestId("project-menu")).toBeVisible();
+  // The flow is the default view; these tests read the square.
+  await page.getByRole("button", { name: "Square", exact: true }).click();
 }
 
 const KIND: Record<string, "income" | "expense"> = { Salary: "income", Rent: "expense", Groceries: "expense" };

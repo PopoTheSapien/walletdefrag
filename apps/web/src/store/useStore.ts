@@ -135,7 +135,7 @@ export const useStore = create<State>()((set, get) => {
     compareId: null,
     period: periodOf(todayISO()),
     view: "expense",
-    style: "square",
+    style: "flow",
     flowWindow: null,
     hiddenFlow: new Set<string>(),
     section: "plan",
