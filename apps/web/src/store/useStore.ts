@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
-import {
+import { withPalette,
   type Account, type AccountType, type Category, type ImportedRow, type ISODate, type Item, type Kind, type PeriodKey, type Project, type QuickAdd, type Transaction,
   createProject as mkProject, duplicateProject as dupProject, learnRules, newId, periodOf, suggestCategory, todayISO, touch, txnHash, INCOME_HUES, EXPENSE_HUES,
 } from "@walletdefrag/domain";
@@ -92,7 +92,7 @@ function persist(p: Project): void { void db.projects.put(p); }
 function setting(key: string, value: unknown): void { void db.settings.put({ key, value }); }
 
 function migrate(p: Project): Project {
-  return { ...p, accounts: p.accounts ?? [], startingBalance: p.startingBalance ?? 0 };
+  return withPalette({ ...p, accounts: p.accounts ?? [], startingBalance: p.startingBalance ?? 0 });
 }
 
 /** A hue from the kind's range (warm for expenses, light positive for income), as far as possible from the ones already in use. */
@@ -125,7 +125,8 @@ export const useStore = create<State>()((set, get) => {
     set((s) => ({
       projects: s.projects.map((p) => {
         if (p.id !== id) return p;
-        out = touch(fn(p));
+        // Colours follow the categories in use, so they are re-spread on every change.
+        out = touch(withPalette(fn(p)));
         return out;
       }),
     }));
@@ -438,7 +439,7 @@ export function useEffectiveProject(): Project | null {
       ? project.categories
       : [...project.categories, { id: DRAFT_CATEGORY_ID, name: draft.categoryName.trim() || "New category", kind: draft.kind, hue: pickHue(project.categories, draft.kind) }];
     const items = draft.id ? project.items.map((i) => (i.id === draft.id ? item : i)) : [...project.items, item];
-    return { ...project, categories, items };
+    return withPalette({ ...project, categories, items });
   }, [project, draft, amountText]);
 }
 

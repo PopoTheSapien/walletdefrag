@@ -16,3 +16,4 @@ export * from "./actuals";
 export * from "./categorise";
 export * from "./importers";
 export * from "./runway";
+export * from "./palette";

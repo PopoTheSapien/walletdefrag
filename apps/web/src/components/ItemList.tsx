@@ -69,7 +69,7 @@ export function ItemList() {
     // Collapsing a card ends any edit inside it; nothing stays half-edited out of sight.
     const toggle = () => { if (isOpen && draftKind === kind) cancelDraft(); setOpen((o) => ({ ...o, [kind]: !o[kind] })); };
     return (
-      <div className={cx("relative", !isOpen && list.length > 0 && "mb-3")} data-testid={`group-${kind}`} style={{ "--tint": kind === "income" ? "var(--pos)" : "var(--neg)" } as CSSProperties}>
+      <div className={cx("relative", !isOpen && list.length > 0 && "mb-3")} data-testid={`group-${kind}`} style={{ "--tint": kind === "income" ? "var(--income)" : "var(--expense)" } as CSSProperties}>
         {!isOpen && list.length > 0 && (
           <>
             <div className="absolute left-2 right-2 -bottom-1.5 h-4 glass opacity-70" aria-hidden />
@@ -84,7 +84,7 @@ export function ItemList() {
                 <span className="block font-medium leading-tight">{title}</span>
                 <span className="block text-xs text-muted">{list.length === 0 ? `Nothing yet` : `${list.length} item${list.length === 1 ? "" : "s"}${list.some((r) => !isOn(r.item)) ? ` · ${list.filter((r) => !isOn(r.item)).length} off` : ""}`}</span>
               </span>
-              <span className={cx("tnum text-right leading-tight", kind === "income" ? "text-pos" : "text-neg")}>
+              <span className={cx("tnum text-right leading-tight", kind === "income" ? "text-[color:var(--income)]" : "text-[color:var(--expense)]")}>
                 <span className="block font-medium">{fmtMoney(total, code, { compact: true })}</span>
                 <span className="block text-xs text-muted">a month</span>
               </span>
@@ -110,7 +110,7 @@ export function ItemList() {
                       <Swatch hue={r.hue} className={cx(!on && "opacity-40")} />
                       <span className={cx("truncate text-[13px] font-medium", !on && "line-through decoration-muted/60")}>{r.item.name}</span>
                       <span className="text-xs text-muted truncate">{on ? scheduleLabel(s) : "Off"}</span>
-                      <span className={cx("tnum text-[13px] text-right", kind === "income" && on && "text-pos", !on && "text-muted")}>{fmtMoney(r.item.amount, code, { compact: true })}</span>
+                      <span className={cx("tnum text-[13px] text-right", kind === "income" && on && "text-[color:var(--income)]", !on && "text-muted")}>{fmtMoney(r.item.amount, code, { compact: true })}</span>
                       <IconButton size="sm" label={`Edit ${r.item.name}`} onClick={() => startEdit(r.item.id)} data-testid="item-edit" className="text-muted hover:text-ink"><Pencil size={14} /></IconButton>
                       <Switch size="sm" on={on} onChange={(v) => setItemEnabled(r.item.id, v)} label={on ? `Switch off ${r.item.name}` : `Switch on ${r.item.name}`} data-testid="item-switch" />
                     </div>
