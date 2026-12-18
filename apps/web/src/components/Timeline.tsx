@@ -7,7 +7,7 @@ import { minorToText } from "../store/draft";
 import { useEffectiveProject, useEffectiveTransactions, useStore } from "../store/useStore";
 import { Button, IconButton, MoneyInput, cx } from "./ui";
 
-const CHART_H = 76, LABEL_H = 18, GAP = 4, TOP = 16, PAIR_GAP = 2;
+const CHART_H = 76, LABEL_H = 18, GAP = 10, TOP = 16, PAIR_GAP = 1;
 
 /** "Starting with R X · runs out Apr 2027": the lump-sum runway, with the figure editable in place. */
 export function RunwayLine({ project }: { project: Project }) {
