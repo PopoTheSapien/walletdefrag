@@ -13,7 +13,8 @@ interface MonthFlow { p: PeriodKey; x0: number; proj: PeriodProjection; opening:
 
 const NODE_W = 8, GAP = 8, PAD_Y = 30;
 // Within a segment: a label gutter, the sources, a run of ribbons, the month bar, a run of ribbons, the sinks, a label gutter.
-const L_GUT = 108, RUN = 128, R_GUT = 124;
+// No names beside the streams (the colours say which side and the readout names them), so the gutters are slim.
+const L_GUT = 28, RUN = 128, R_GUT = 28;
 const SRC_X = L_GUT, MONTH_X = SRC_X + NODE_W + RUN, SINK_X = MONTH_X + NODE_W + RUN, SEG_W = SINK_X + NODE_W + R_GUT;
 
 function ribbon(xa: number, xb: number, y0a: number, y1a: number, y0b: number, y1b: number): string {
@@ -184,19 +185,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       </g>
     );
   };
-  const Label = ({ n, x, anchor }: { n: Node; x: number; anchor: "start" | "end" }) => {
-    const h = n.y1 - n.y0;
-    if (h < 6) return null;
-    const cy = (n.y0 + n.y1) / 2;
-    const two = h >= 28;
-    return (
-      <text x={x} y={two ? cy - 2 : cy + 4} textAnchor={anchor} fontSize={12} className="pointer-events-none">
-        <tspan className={cx("fill-[color:var(--ink)]", n.neg && "fill-[color:var(--neg)]")} fontWeight={500}>{n.name}</tspan>
-        {two ? <tspan x={x} dy={14} className="fill-[color:var(--muted)] tnum" fontSize={11}>{fmtMoney(n.value, code, { compact: true })}</tspan>
-             : <tspan className="fill-[color:var(--muted)] tnum" fontSize={11}> {fmtMoney(n.value, code, { compact: true })}</tspan>}
-      </text>
-    );
-  };
+
 
   return (
     <div className="flex flex-col" style={{ width, height }} data-testid="flow-view">
@@ -235,8 +224,6 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
               <NodeRect n={f.month} x={f.x0 + MONTH_X} bar />
               <line x1={f.x0 + MONTH_X - 3} x2={f.x0 + MONTH_X + NODE_W + 3} y1={f.splitY - GAP / 2} y2={f.splitY - GAP / 2} stroke="var(--bg)" strokeWidth={2} className="pointer-events-none" />
               {f.sinks.map((n) => <NodeRect key={n.id} n={n} x={f.x0 + SINK_X} />)}
-              {f.sources.map((n) => <Label key={n.id} n={n} x={f.x0 + SRC_X - 8} anchor="end" />)}
-              {f.sinks.map((n) => <Label key={n.id} n={n} x={f.x0 + SINK_X + NODE_W + 8} anchor="start" />)}
               <g className="pointer-events-none">
                 <rect x={f.x0 + MONTH_X + NODE_W / 2 - 34} y={f.month.y0 - 28} width={68} height={20} rx={10} fill={selected ? "var(--accent)" : "var(--surface-glass-2)"} stroke={selected ? "none" : "var(--border)"} />
                 <text x={f.x0 + MONTH_X + NODE_W / 2} y={f.month.y0 - 14} textAnchor="middle" fontSize={11} fontWeight={600} className={selected ? "fill-[color:var(--accent-ink)]" : "fill-[color:var(--ink)]"}>{periodLabel(f.p, LOCALE)}</text>
