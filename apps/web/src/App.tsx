@@ -21,7 +21,7 @@ export function App() {
           <aside className="min-h-0"><SidePanel /></aside>
           <section className="min-h-0 min-w-0 flex flex-col">
             <Timeline />
-            <div className="flex-1 min-h-0 px-6 pt-3 pb-5">{comparing ? <CompareView /> : <BudgetView />}</div>
+            <div className="flex-1 min-h-0 px-6 pt-2 pb-5">{comparing ? <CompareView /> : <BudgetView />}</div>
           </section>
         </div>
       </main>

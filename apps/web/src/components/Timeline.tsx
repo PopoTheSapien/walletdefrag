@@ -7,7 +7,7 @@ import { minorToText } from "../store/draft";
 import { useEffectiveProject, useEffectiveTransactions, useStore } from "../store/useStore";
 import { Button, IconButton, MoneyInput, cx } from "./ui";
 
-const CHART_H = 168, LABEL_H = 18, GAP = 4, TOP = 16, MID_GAP = 6;
+const CHART_H = 104, LABEL_H = 18, GAP = 4, TOP = 16, MID_GAP = 6;
 const tone = (hue: number) => `oklch(var(--flow-l) var(--flow-c) ${hue})`;
 
 /** "Starting with R X · runs out Apr 2027": the lump-sum runway, with the figure editable in place. */
@@ -104,7 +104,7 @@ export function Timeline() {
   const svgH = TOP + CHART_H + LABEL_H + 8;
 
   return (
-    <div className="shrink-0 border-b border-border glass-bar px-4 pt-2 pb-2 flex flex-col gap-1" data-testid="timeline">
+    <div className="shrink-0 px-6 pt-3 pb-1 flex flex-col gap-1" data-testid="timeline">
       {/* The one line of figures: the month in view and the runway. */}
       <div className="flex items-center gap-x-2.5 gap-y-0 flex-wrap min-h-7">
         <div className="flex items-center gap-0.5 shrink-0 -ml-1">
