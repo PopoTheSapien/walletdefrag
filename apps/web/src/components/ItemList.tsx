@@ -56,7 +56,8 @@ export function ItemList() {
     const c = project.categories.find((x) => x.id === item.categoryId);
     return { item, category: c?.name ?? "—", hue: c?.hue ?? 230, monthly: isOn(item) ? monthlyEquivalent(item.amount, item.schedule.frequency) : 0 };
   });
-  const group = (kind: Kind) => sortBy(rows.filter((r) => r.item.kind === kind), (r) => (isOn(r.item) ? r.monthly : -monthlyEquivalent(r.item.amount, r.item.schedule.frequency)), "desc");
+  // Biggest first by the item's own monthly amount, on or off, so switching one off never moves it.
+  const group = (kind: Kind) => sortBy(rows.filter((r) => r.item.kind === kind), (r) => monthlyEquivalent(r.item.amount, r.item.schedule.frequency), "desc");
   const incomeRows = group("income"), expenseRows = group("expense");
   const incomeM = incomeRows.reduce((t, r) => t + r.monthly, 0);
   const expenseM = expenseRows.reduce((t, r) => t + r.monthly, 0);
