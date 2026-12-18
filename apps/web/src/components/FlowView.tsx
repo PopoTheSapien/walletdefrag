@@ -7,7 +7,7 @@ import { useStore } from "../store/useStore";
 
 interface Node { id: string; name: string; value: number; hue: number | null; y0: number; y1: number; itemId?: string; neg?: boolean; carry?: boolean; actual?: number }
 interface Link { id: string; from: Node; to: Node; xa: number; xb: number; y0a: number; y1a: number; y0b: number; y1b: number; hue: number | null; neg?: boolean; carry?: boolean }
-interface MonthFlow { p: PeriodKey; x0: number; proj: PeriodProjection; opening: number | null; closing: number | null; sources: Node[]; month: Node; sinks: Node[]; links: Link[]; carryOut: Node | null }
+interface MonthFlow { p: PeriodKey; x0: number; proj: PeriodProjection; opening: number | null; closing: number | null; sources: Node[]; month: Node; sinks: Node[]; links: Link[]; carryOut: Node | null; splitY: number }
 
 const NODE_W = 8, GAP = 8, PAD_Y = 30;
 // Within a segment: a label gutter, the sources, a run of ribbons, the month bar, a run of ribbons, the sinks, a label gutter.
@@ -64,19 +64,25 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       const total = Math.max(available, proj.expense);
       return { p, proj, opening, closing: balanceAtEnd(p), carriedIn, total, short: total - available, forward: total - proj.expense };
     });
-    const usable = height - PAD_Y * 2;
+    const usable = height - PAD_Y * 2 - 12;
     // Heights are logarithmic: h = scale · log2(1 + amount / base). Big amounts are squeezed, small ones stay legible.
     const maxTotal = Math.max(1, ...months.map((m) => m.total));
     const base = maxTotal / 150;
     const f = (v: number) => (v > 0 ? Math.log2(1 + v / base) : 0);
-    const visibleIncomes = (m: (typeof months)[number]) => m.proj.items.filter((i) => i.kind === "income" && i.amount > 0 && !hidden.has(`s:${i.itemId}`));
-    const visibleCats = (m: (typeof months)[number]) => m.proj.byCategory.filter((c) => c.kind === "expense" && c.amount > 0 && !hidden.has(`c:${c.categoryId}`));
+    // Fixed order, never re-sorted: items as they stand in the project, categories as they stand in the project.
+    const itemRank = new Map(project.items.map((i, k) => [i.id, k]));
+    const catRank = new Map(project.categories.map((c, k) => [c.id, k]));
+    const visibleIncomes = (m: (typeof months)[number]) => m.proj.items.filter((i) => i.kind === "income" && i.amount > 0 && !hidden.has(`s:${i.itemId}`)).sort((x, y) => (itemRank.get(x.itemId) ?? 0) - (itemRank.get(y.itemId) ?? 0));
+    const visibleCats = (m: (typeof months)[number]) => m.proj.byCategory.filter((c) => c.kind === "expense" && c.amount > 0 && !hidden.has(`c:${c.categoryId}`)).sort((x, y) => (catRank.get(x.categoryId) ?? 0) - (catRank.get(y.categoryId) ?? 0));
     const carryOn = !hidden.has("carry");
+    // The cascade: a month bar is its inflows stacked on top of its outflows, so the scale fits both zones.
     let scale = Infinity;
     for (const m of months) {
-      const src = [...visibleIncomes(m).map((i) => f(i.amount)), ...(m.short > 0 ? [f(m.short)] : []), ...(carryOn && m.carriedIn > 0 ? [f(m.carriedIn)] : [])];
+      const src = [...visibleIncomes(m).map((i) => f(i.amount)), ...(carryOn && m.carriedIn > 0 ? [f(m.carriedIn)] : []), ...(m.short > 0 ? [f(m.short)] : [])];
       const snk = [...visibleCats(m).map((c) => f(c.amount)), ...(carryOn && m.forward > 0 ? [f(m.forward)] : [])];
-      for (const side of [src, snk]) { const sum = side.reduce((t, u) => t + u, 0); if (sum > 0) scale = Math.min(scale, Math.max(0, usable - GAP * (side.length - 1)) / sum); }
+      const units = src.reduce((t, u) => t + u, 0) + snk.reduce((t, u) => t + u, 0);
+      const gaps = GAP * Math.max(0, src.length + snk.length - 1);
+      if (units > 0) scale = Math.min(scale, Math.max(0, usable - gaps) / units);
     }
     if (!Number.isFinite(scale)) scale = 0;
     const hOf = (v: number) => f(v) * scale;
@@ -86,32 +92,28 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       const x0 = mi * SEG_W;
       const pva = planVsActual(project, txns, m.p);
       const act = hasActuals(pva) ? pva : null;
-      // Sources: income on top, a shortfall in red, what was carried in at the bottom.
-      const srcDefs: Omit<Node, "y0" | "y1">[] = visibleIncomes(m).sort((a, b) => b.amount - a.amount)
+      // Inflows in fixed order, then what was carried in, then any shortfall.
+      const srcDefs: Omit<Node, "y0" | "y1">[] = visibleIncomes(m)
         .map((ia) => ({ id: `${m.p}:s:${ia.itemId}`, name: item(ia.itemId)?.name ?? "Income", value: ia.amount, hue: cat(ia.categoryId)?.hue ?? 150, itemId: ia.itemId, actual: act?.items[ia.itemId]?.actual }));
-      if (m.short > 0) srcDefs.push({ id: `${m.p}:short`, name: m.opening === null ? "Shortfall" : "Overdrawn", value: m.short, hue: null, neg: true });
       if (carryOn && m.carriedIn > 0) srcDefs.push({ id: `${m.p}:in`, name: "Carried in", value: m.carriedIn, hue: null, carry: true });
-      // Sinks: categories on top, what is carried forward at the bottom.
-      const sinkDefs: Omit<Node, "y0" | "y1">[] = visibleCats(m).sort((a, b) => b.amount - a.amount)
+      if (m.short > 0) srcDefs.push({ id: `${m.p}:short`, name: m.opening === null ? "Shortfall" : "Overdrawn", value: m.short, hue: null, neg: true });
+      // Outflows in fixed order, then what is carried forward.
+      const sinkDefs: Omit<Node, "y0" | "y1">[] = visibleCats(m)
         .map((c) => ({ id: `${m.p}:c:${c.categoryId}`, name: cat(c.categoryId)?.name ?? "Category", value: c.amount, hue: cat(c.categoryId)?.hue ?? 40, actual: act?.categories.find((x) => x.categoryId === c.categoryId && x.kind === "expense")?.actual }));
       if (carryOn && m.forward > 0) sinkDefs.push({ id: `${m.p}:out`, name: m.opening === null ? "Left over" : "Carried forward", value: m.forward, hue: null, carry: true });
-      // Everything hangs from the bottom so the carry river is flat across months.
-      const stackUp = (defs: Omit<Node, "y0" | "y1">[]): Node[] => {
-        let y = PAD_Y + usable; const out: Node[] = [];
-        for (let i = defs.length - 1; i >= 0; i--) { const d = defs[i]!; const h = hOf(d.value); out.unshift({ ...d, y0: y - h, y1: y }); y -= h + GAP; }
-        return out;
-      };
-      const sources = stackUp(srcDefs), sinks = stackUp(sinkDefs);
-      const inH = sources.reduce((t, n) => t + (n.y1 - n.y0), 0), outH = sinks.reduce((t, n) => t + (n.y1 - n.y0), 0);
-      const monthH = Math.max(inH, outH);
-      const month: Node = { id: `${m.p}:m`, name: periodLabel(m.p, LOCALE), value: m.total, hue: null, y0: PAD_Y + usable - monthH, y1: PAD_Y + usable };
-      const links: Link[] = [];
-      let y = month.y1;
-      for (let i = sources.length - 1; i >= 0; i--) { const n = sources[i]!; const h = n.y1 - n.y0; links.push({ id: `${n.id}>m`, from: n, to: month, xa: x0 + SRC_X + NODE_W, xb: x0 + MONTH_X, y0a: n.y0, y1a: n.y1, y0b: y - h, y1b: y, hue: n.hue, neg: n.neg, carry: n.carry }); y -= h; }
-      y = month.y1;
-      for (let i = sinks.length - 1; i >= 0; i--) { const n = sinks[i]!; const h = n.y1 - n.y0; links.push({ id: `m>${n.id}`, from: month, to: n, xa: x0 + MONTH_X + NODE_W, xb: x0 + SINK_X, y0a: y - h, y1a: y, y0b: n.y0, y1b: n.y1, hue: n.hue, carry: n.carry }); y -= h; }
+      // Stack from the top: inflow zone, then outflow zone. Side nodes sit level with their slot on the bar.
+      let y = PAD_Y;
+      const sources: Node[] = srcDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
+      const splitY = y;
+      const sinks: Node[] = sinkDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
+      const barBottom = Math.max(y - GAP, PAD_Y + 8);
+      const month: Node = { id: `${m.p}:m`, name: periodLabel(m.p, LOCALE), value: m.total, hue: null, y0: PAD_Y, y1: barBottom };
+      const links: Link[] = [
+        ...sources.map((n): Link => ({ id: `${n.id}>m`, from: n, to: month, xa: x0 + SRC_X + NODE_W, xb: x0 + MONTH_X, y0a: n.y0, y1a: n.y1, y0b: n.y0, y1b: n.y1, hue: n.hue, neg: n.neg, carry: n.carry })),
+        ...sinks.map((n): Link => ({ id: `m>${n.id}`, from: month, to: n, xa: x0 + MONTH_X + NODE_W, xb: x0 + SINK_X, y0a: n.y0, y1a: n.y1, y0b: n.y0, y1b: n.y1, hue: n.hue, carry: n.carry })),
+      ];
       const carryOut = sinks.find((n) => n.carry && m.opening !== null) ?? null;
-      return { p: m.p, x0, proj: m.proj, opening: m.opening, closing: m.closing, sources, month, sinks, links, carryOut };
+      return { p: m.p, x0, proj: m.proj, opening: m.opening, closing: m.closing, sources, month, sinks, links, carryOut, splitY };
     });
     // The river: carried forward of one month into carried in of the next.
     const carries: Link[] = [];
@@ -217,6 +219,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
               ))}
               {f.sources.map((n) => <NodeRect key={n.id} n={n} x={f.x0 + SRC_X} />)}
               <NodeRect n={f.month} x={f.x0 + MONTH_X} bar />
+              <line x1={f.x0 + MONTH_X - 3} x2={f.x0 + MONTH_X + NODE_W + 3} y1={f.splitY - GAP / 2} y2={f.splitY - GAP / 2} stroke="var(--bg)" strokeWidth={2} className="pointer-events-none" />
               {f.sinks.map((n) => <NodeRect key={n.id} n={n} x={f.x0 + SINK_X} />)}
               {f.sources.map((n) => <Label key={n.id} n={n} x={f.x0 + SRC_X - 8} anchor="end" />)}
               {f.sinks.map((n) => <Label key={n.id} n={n} x={f.x0 + SINK_X + NODE_W + 8} anchor="start" />)}
