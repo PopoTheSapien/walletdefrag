@@ -24,7 +24,8 @@
   --border: oklch(0.895 0.006 95);
   --ink: oklch(0.22 0.012 260);
   --muted: oklch(0.52 0.014 260);
-  --accent: oklch(0.52 0.17 265);
+  /* No blue: the accent is a deep neutral ink. Inside the cards it becomes the card's own colour. */
+  --accent: oklch(0.27 0.015 260);
   --accent-ink: oklch(0.99 0 0);
   --pos: oklch(0.6 0.14 152);
   --neg: oklch(0.6 0.19 25);
@@ -44,8 +45,8 @@
     --border: oklch(0.31 0.01 260);
     --ink: oklch(0.95 0.005 95);
     --muted: oklch(0.69 0.01 260);
-    --accent: oklch(0.75 0.13 265);
-    --accent-ink: oklch(0.16 0.03 265);
+    --accent: oklch(0.93 0.006 95);
+    --accent-ink: oklch(0.18 0.01 260);
     --pos: oklch(0.72 0.14 152);
     --neg: oklch(0.7 0.17 25);
     --income: oklch(0.74 0.11 215); --expense: oklch(0.73 0.15 38);

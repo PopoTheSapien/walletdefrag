@@ -69,7 +69,7 @@ export function ItemList() {
     // Collapsing a card ends any edit inside it; nothing stays half-edited out of sight.
     const toggle = () => { if (isOpen && draftKind === kind) cancelDraft(); setOpen((o) => ({ ...o, [kind]: !o[kind] })); };
     return (
-      <div className={cx("relative", !isOpen && list.length > 0 && "mb-3")} data-testid={`group-${kind}`} style={{ "--tint": kind === "income" ? "var(--income)" : "var(--expense)" } as CSSProperties}>
+      <div className={cx("relative", !isOpen && list.length > 0 && "mb-3")} data-testid={`group-${kind}`} style={{ "--tint": kind === "income" ? "var(--income)" : "var(--expense)", "--accent": kind === "income" ? "var(--income)" : "var(--expense)" } as CSSProperties}>
         {!isOpen && list.length > 0 && (
           <>
             <div className="absolute left-2 right-2 -bottom-1.5 h-4 glass opacity-70" aria-hidden />
