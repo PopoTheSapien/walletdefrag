@@ -29,6 +29,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const [pt, setPt] = useState<{ x: number; y: number } | null>(null);
+  const hoverMonth = pt ? periods[Math.floor(pt.x / SEG_W)] ?? null : null;
   const scrollRef = useRef<HTMLDivElement>(null);
   const setFlowWindow = useStore((s) => s.setFlowWindow);
   const startOneOff = useStore((s) => s.startOneOff);
@@ -184,7 +185,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
 
   return (
     <div className="flex flex-col" style={{ width, height }} data-testid="flow-view">
-      <div ref={scrollRef} className="relative overflow-x-auto overflow-y-hidden scroll-smooth flex-1 min-h-0" onScroll={report}>
+      <div ref={scrollRef} className="relative overflow-x-auto overflow-y-hidden scroll-smooth scroll-x flex-1 min-h-0" onScroll={report}>
       <div className="relative mx-auto" style={{ width: model.totalW, height: H }}>
       <svg width={model.totalW} height={H} className="block" onMouseLeave={() => { setHover(null); setPt(null); }}
         onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPt({ x: e.clientX - r.left, y: e.clientY - r.top }); }}>
@@ -236,8 +237,8 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
           return <path key={l.id} d={d} fill="var(--flow-carry)" opacity={0.6} style={{ ...anim, d: `path("${d}")` } as React.CSSProperties} />;
         })}
       </svg>
-      {model.flows.map((f) => (
-        <button key={`add-${f.p}`} type="button" className="ctl ctl-sm absolute flex items-center gap-1 text-xs whitespace-nowrap" style={{ left: f.x0 + SEG_W - 118, top: 6 }}
+      {model.flows.filter((f) => f.p === period || f.p === hoverMonth).map((f) => (
+        <button key={`add-${f.p}`} type="button" className="ctl ctl-sm absolute flex items-center gap-1 text-xs whitespace-nowrap" style={{ left: f.x0 + SEG_W - 118, top: 6, animation: "fade-in 160ms" }}
           onClick={() => startOneOff(f.p, "expense")} title={`Add a one-off expense in ${periodLabel(f.p, LOCALE)}`} data-testid="flow-one-off">
           <Plus size={13} className="text-muted" />One-off
         </button>

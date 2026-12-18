@@ -110,6 +110,11 @@ async function loadTransactions(projectId: string): Promise<Transaction[]> {
   return rows.sort((a, b) => b.date.localeCompare(a.date) || a.payee.localeCompare(b.payee));
 }
 
+function readStyle(): ViewStyle {
+  try { const v = localStorage.getItem("wd.style"); if (v === "square" || v === "flow") return v; } catch { /* no storage */ }
+  return "flow";
+}
+
 export const useStore = create<State>()((set, get) => {
   const mutate = (id: string, fn: (p: Project) => Project): Project | null => {
     let out: Project | null = null;
@@ -133,7 +138,7 @@ export const useStore = create<State>()((set, get) => {
     compareId: null,
     period: periodOf(todayISO()),
     view: "expense",
-    style: "flow",
+    style: readStyle(),
     flowWindow: null,
     section: "plan",
     panel: "items",
@@ -210,7 +215,7 @@ export const useStore = create<State>()((set, get) => {
     setCompareId: (id) => set({ compareId: id }),
     setPeriod: (period) => set({ period }),
     setView: (view) => set({ view }),
-    setStyle: (style) => set({ style, flowWindow: style === "flow" ? get().flowWindow : null }),
+    setStyle: (style) => { try { localStorage.setItem("wd.style", style); } catch { /* private mode */ } set({ style, flowWindow: style === "flow" ? get().flowWindow : null }); },
     setFlowWindow: (flowWindow) => { const cur = get().flowWindow; if (cur?.from !== flowWindow?.from || cur?.to !== flowWindow?.to) set({ flowWindow }); },
     setStartingBalance: (minor) => { const p = active(); if (p) mutate(p.id, (x) => ({ ...x, startingBalance: minor })); },
     setSection: (section) => set({ section }),

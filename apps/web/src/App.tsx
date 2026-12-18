@@ -16,7 +16,7 @@ export function App() {
     <div className="h-full flex flex-col bg-bg text-ink">
       <Header />
       <main className="flex-1 min-h-0 relative">
-        <div className="ambient" aria-hidden><i className="a1" /><i className="a2" /><i className="a3" /></div>
+        <div className="ambient" aria-hidden />
         <div className="relative h-full grid grid-cols-[560px_minmax(0,1fr)]">
           <aside className="min-h-0"><SidePanel /></aside>
           <section className="min-h-0 min-w-0 flex flex-col">

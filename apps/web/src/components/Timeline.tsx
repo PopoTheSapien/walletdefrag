@@ -8,7 +8,6 @@ import { useEffectiveProject, useEffectiveTransactions, useStore } from "../stor
 import { Button, IconButton, MoneyInput, cx } from "./ui";
 
 const CHART_H = 104, LABEL_H = 18, GAP = 4, TOP = 16, MID_GAP = 6;
-const tone = (hue: number) => `oklch(var(--flow-l) var(--flow-c) ${hue})`;
 
 /** "Starting with R X · runs out Apr 2027": the lump-sum runway, with the figure editable in place. */
 export function RunwayLine({ project }: { project: Project }) {
@@ -42,8 +41,8 @@ export function RunwayLine({ project }: { project: Project }) {
   );
 }
 
-/** The view finder: every month of the plan as a column across the full width. Income stacks up from the middle
- *  line in the same colours as the flow, spending stacks down by category, and the running balance runs across.
+/** The view finder: every month of the plan as a column across the full width. Income rises from the middle
+ *  line, spending drops below it, and the running balance runs across.
  *  The frame is the month on screen: click or drag it, or use the arrow keys. One line of figures above it. */
 export function Timeline() {
   const project = useEffectiveProject();
@@ -71,9 +70,6 @@ export function Timeline() {
   const sel = cols.find((c) => c.p === shownPeriod);
   const code = project.currency;
   const balance = rw?.points.find((p) => p.period === shownPeriod)?.balance;
-  const cat = (id: string) => project.categories.find((c) => c.id === id);
-  const itemRank = new Map(project.items.map((i, k) => [i.id, k]));
-  const catRank = new Map(project.categories.map((c, k) => [c.id, k]));
 
   // Log scale, as in the flow: a month's total height is log2(1 + amount / base), and its segments share that
   // height in proportion. The tallest income and the tallest spending split the chart at the middle line.
@@ -144,15 +140,6 @@ export function Timeline() {
         data-testid="filmstrip">
         <svg width={Math.max(0, width)} height={svgH} className="block overflow-visible">
           <defs>
-            {cols.map(({ p, proj }, i) => {
-              const inH = hUp(proj.income), outH = hDn(proj.expense);
-              return (
-                <g key={p}>
-                  <clipPath id={`tl-up-${p}`}><rect x={x0(i)} y={midY - MID_GAP / 2 - inH} width={colW} height={inH} rx={Math.min(4, colW / 2)} /></clipPath>
-                  <clipPath id={`tl-dn-${p}`}><rect x={x0(i)} y={midY + MID_GAP / 2} width={colW} height={outH} rx={Math.min(4, colW / 2)} /></clipPath>
-                </g>
-              );
-            })}
             {zeroY !== null && <clipPath id="tl-below-zero"><rect x={0} y={zeroY} width={Math.max(0, width)} height={svgH} /></clipPath>}
           </defs>
           {/* What the flow view shows right now. */}
@@ -177,22 +164,17 @@ export function Timeline() {
             const peeked = p === shownPeriod && !selected;
             const runsOut = rw?.runsOutAt === p;
             const deficit = proj.surplus < 0;
-            const incomes = proj.items.filter((it) => it.kind === "income" && it.amount > 0).sort((a, b) => (itemRank.get(a.itemId) ?? 0) - (itemRank.get(b.itemId) ?? 0));
-            const spends = proj.byCategory.filter((c) => c.kind === "expense" && c.amount > 0).sort((a, b) => (catRank.get(a.categoryId) ?? 0) - (catRank.get(b.categoryId) ?? 0));
             const { m, y } = periodParts(p);
             const showYear = m === 1 || i === 0;
             const inH = hUp(proj.income), outH = hDn(proj.expense);
-            let yUp = midY - MID_GAP / 2, yDn = midY + MID_GAP / 2;
+            const yUp = midY - MID_GAP / 2 - inH, yDn = midY + MID_GAP / 2;
+            const rx = Math.min(4, colW / 2);
             return (
               <g key={p} data-testid="mini-square" data-period={p} aria-pressed={selected} role="button" style={{ cursor: "pointer" }} opacity={future && !selected ? 0.9 : 1}>
                 {peeked && <rect x={x - 2} y={TOP - 4} width={colW + 4} height={CHART_H + 8} rx={6} fill="var(--accent)" opacity={0.06} />}
-                <g clipPath={`url(#tl-up-${p})`}>
-                  {incomes.map((it) => { const h = proj.income > 0 ? inH * (it.amount / proj.income) : 0; yUp -= h; return <rect key={it.itemId} x={x} y={yUp} width={colW} height={h} fill={tone(cat(it.categoryId)?.hue ?? 150)} stroke="var(--bg)" strokeWidth={1} style={{ transition: "y 200ms, height 200ms" }} />; })}
-                </g>
-                <g clipPath={`url(#tl-dn-${p})`}>
-                  {spends.map((c) => { const h = proj.expense > 0 ? outH * (c.amount / proj.expense) : 0, yy = yDn; yDn += h; return <rect key={c.categoryId} x={x} y={yy} width={colW} height={h} fill={tone(cat(c.categoryId)?.hue ?? 40)} stroke="var(--bg)" strokeWidth={1} style={{ transition: "y 200ms, height 200ms" }} />; })}
-                </g>
-                {deficit && <rect x={x} y={yDn + 2} width={colW} height={2.5} rx={1.25} fill="var(--neg)" />}
+                {inH > 0 && <rect x={x} y={yUp} width={colW} height={inH} rx={rx} fill="var(--pos)" opacity={0.7} style={{ transition: "y 200ms, height 200ms" }} />}
+                {outH > 0 && <rect x={x} y={yDn} width={colW} height={outH} rx={rx} fill="var(--neg)" opacity={0.6} style={{ transition: "height 200ms" }} />}
+                {deficit && <rect x={x} y={yDn + outH + 2} width={colW} height={2.5} rx={1.25} fill="var(--neg)" />}
                 {runsOut && <rect x={x - 1} y={TOP - 3} width={colW + 2} height={CHART_H + 6} rx={6} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="3 3" />}
                 {(showYear || showMonths) && (
                   <text x={x + colW / 2} y={TOP + CHART_H + 14} textAnchor="middle" fontSize={10} fontWeight={showYear || selected ? 600 : 400}
