@@ -19,10 +19,11 @@ export function App() {
   useEffect(() => { void load(); }, [load]);
   if (!loaded) return <div className="h-full grid place-items-center text-muted text-sm">Opening your budgets…</div>;
   return (
-    <div className="h-full flex flex-col bg-bg text-ink">
+    <div className="h-full flex flex-col bg-bg text-ink relative">
+      {/* One backdrop under everything, the top bar included, so nothing sits on a strip of its own. */}
+      <div className="ambient" aria-hidden />
       <Header />
       <main className="flex-1 min-h-0 relative">
-        <div className="ambient" aria-hidden />
         <div className="relative h-full flex flex-col">
           <Timeline />
           <div className="relative flex-1 min-h-0">

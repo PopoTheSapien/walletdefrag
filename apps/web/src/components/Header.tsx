@@ -25,14 +25,12 @@ export function Header() {
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
   return (
-    <header className="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-border glass-bar relative z-10">
-      <div className="flex items-center gap-2 pr-1">
+    <header className="h-14 shrink-0 flex items-center gap-3 px-6 pt-2 relative z-20 [&>*+*]:ml-1">
+      <div className="flex items-center gap-2 pr-2">
         <Logo />
         <span className="font-semibold tracking-tight">{APP_NAME}</span>
       </div>
-      <div className="w-px h-5 bg-border" />
       <ProjectMenu />
-      <div className="w-px h-5 bg-border" />
       {/* Anchored left so the switches sit in the same spot whichever view is up. */}
       {!comparing && <Segmented size="sm" value={style} onChange={setStyle} options={[{ value: "flow", label: "Flow" }, { value: "square", label: "Square" }]} />}
       {(style === "square" || comparing) && <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }, { value: "both", label: "Both" }]} />}
