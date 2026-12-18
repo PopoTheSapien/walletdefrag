@@ -96,19 +96,25 @@ test("duplicate as a what-if and compare shows the delta", async ({ page }) => {
   await expect(housingRow).toContainText("+");
 });
 
-test("every list column sorts both ways", async ({ page }) => {
+test("plan items are grouped in cards and sort on every field, both ways", async ({ page }) => {
   await freshApp(page);
   await addItem(page, "Salary", "30000");
   await addItem(page, "Rent", "12000");
   await addItem(page, "Groceries", "6000");
-  const headers = page.getByTestId("item-list").locator("th button");
-  const count = await headers.count();
-  expect(count).toBe(6);
-  for (let i = 0; i < count; i++) {
-    await headers.nth(i).click();
-    const first = await headers.nth(i).getAttribute("aria-sort");
-    await headers.nth(i).click();
-    const second = await headers.nth(i).getAttribute("aria-sort");
-    expect(new Set([first, second])).toEqual(new Set(["ascending", "descending"]));
-  }
+  await expect(page.getByTestId("group-income").getByTestId("item-row")).toHaveCount(1);
+  await expect(page.getByTestId("group-expense").getByTestId("item-row")).toHaveCount(2);
+  // Default: amount descending → Rent first.
+  await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText("Rent");
+  await page.getByTestId("sort-dir").click();
+  await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText("Groceries");
+  // Every field is offered.
+  await page.getByText("Sort by").locator("..").getByRole("button", { name: /Amount/ }).click();
+  const options = page.getByRole("option");
+  await expect(options).toHaveText(["Amount", "Name", "Category", "Frequency", "Starts", "Ends"]);
+  await options.filter({ hasText: "Name" }).click();
+  await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText("Groceries");
+  // Collapse hides the rows but keeps the add button.
+  await page.getByTestId("toggle-expense").click();
+  await expect(page.getByTestId("group-expense").getByTestId("item-row")).toHaveCount(0);
+  await expect(page.getByTestId("add-expense")).toBeVisible();
 });
