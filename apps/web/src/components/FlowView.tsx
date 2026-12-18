@@ -7,7 +7,7 @@ import { Plus } from "lucide-react";
 import { OneOffForm } from "./OneOffForm";
 import { useStore } from "../store/useStore";
 
-interface Node { id: string; name: string; value: number; hue: number | null; y0: number; y1: number; itemId?: string; neg?: boolean; carry?: boolean; actual?: number }
+interface Node { id: string; name: string; value: number; hue: number | null; y0: number; y1: number; itemId?: string; neg?: boolean; carry?: boolean; actual?: number; capped?: boolean }
 interface Link { id: string; from: Node; to: Node; xa: number; xb: number; y0a: number; y1a: number; y0b: number; y1b: number; hue: number | null; neg?: boolean; carry?: boolean }
 interface MonthFlow { p: PeriodKey; x0: number; proj: PeriodProjection; opening: number | null; closing: number | null; sources: Node[]; month: Node; sinks: Node[]; links: Link[]; carryOut: Node | null; splitY: number }
 
@@ -16,6 +16,8 @@ const NODE_W = 8, GAP = 8, PAD_Y = 30;
 const L_GUT = 108, RUN = 128, R_GUT = 124;
 /** Height of the carried-forward band on the way out of a month. */
 const CARRY_OUT_H = 12;
+/** The thinnest a stream is drawn, so a small amount still shows. */
+const MIN_H = 3;
 const SRC_X = L_GUT, MONTH_X = SRC_X + NODE_W + RUN, SINK_X = MONTH_X + NODE_W + RUN, SEG_W = SINK_X + NODE_W + R_GUT;
 
 function ribbon(xa: number, xb: number, y0a: number, y1a: number, y0b: number, y1b: number): string {
@@ -80,10 +82,15 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       return { p, proj, opening, closing: balanceAtEnd(p), carriedIn, total, short: total - available, forward: total - proj.expense };
     });
     const usable = height - PAD_Y * 2 - 12;
-    // Heights are logarithmic: h = scale · log2(1 + amount / base). Big amounts are squeezed, small ones stay legible.
-    const maxTotal = Math.max(1, ...months.map((m) => m.total));
-    const base = maxTotal / 150;
-    const f = (v: number) => (v > 0 ? Math.log2(1 + v / base) : 0);
+    // Linear: a stream's height is in true proportion to its amount, one scale for every month. A balance carried
+    // in, an overdraft or a one-off can dwarf a month's usual flows, so nothing is drawn taller than the cap
+    // and cut with a break; its readout still gives the full amount.
+    // The cap sits just above a typical month (as on the strip), so one bonus or a big balance cannot flatten the rest.
+    const sizes = months.map((m) => Math.max(m.proj.income, m.proj.expense)).filter((v) => v > 0).sort((a, b) => a - b);
+    const typical = sizes[Math.floor((sizes.length - 1) * 0.9)] ?? 1;
+    const cap = Math.max(1, typical * 1.25);
+    const f = (v: number) => (v > 0 ? v : 0);
+    const fc = (v: number) => f(Math.min(v, cap));
     // Fixed order, never re-sorted: items as they stand in the project, categories as they stand in the project.
     const itemRank = new Map(project.items.map((i, k) => [i.id, k]));
     const catRank = new Map(project.categories.map((c, k) => [c.id, k]));
@@ -92,17 +99,17 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
     // The cascade: a month bar is its inflows stacked on top of its outflows, so the scale fits both zones.
     let scale = Infinity;
     for (const m of months) {
-      const src = [...incomesOf(m).map((i) => f(i.amount)), ...(m.carriedIn > 0 ? [f(m.carriedIn)] : []), ...(m.short > 0 ? [f(m.short)] : [])];
-      const snk = catsOf(m).map((c) => f(c.amount));
+      const src = [...incomesOf(m).map((i) => fc(i.amount)), ...(m.carriedIn > 0 ? [fc(m.carriedIn)] : []), ...(m.short > 0 ? [fc(m.short)] : [])];
+      const snk = catsOf(m).map((c) => fc(c.amount));
       const units = src.reduce((t, u) => t + u, 0) + snk.reduce((t, u) => t + u, 0);
       // Carried forward is a slim fixed band, not scaled: it takes its pixels off the top.
       const gaps = GAP * Math.max(0, src.length + snk.length - (m.forward > 0 ? 0 : 1)) + (m.forward > 0 ? CARRY_OUT_H : 0);
       if (units > 0) scale = Math.min(scale, Math.max(0, usable - gaps) / units);
     }
     if (!Number.isFinite(scale)) scale = 0;
-    const hOf = (v: number) => f(v) * scale;
+    const hOf = (v: number) => (v > 0 ? Math.max(MIN_H, f(v) * scale) : 0);
     // What leaves for next month is drawn slim here and opens to full size as it arrives as "Carried in".
-    const hDef = (d: Omit<Node, "y0" | "y1">) => (d.carry && d.id.endsWith(":out") ? Math.min(hOf(d.value), CARRY_OUT_H) : hOf(d.value));
+    const hDef = (d: Omit<Node, "y0" | "y1">) => (d.carry && d.id.endsWith(":out") ? Math.min(hOf(d.value), CARRY_OUT_H) : d.capped ? hOf(cap) : hOf(d.value));
     const hasActuals = (pva: PlanVsActual) => pva.actual.count > 0;
 
     const flows: MonthFlow[] = months.map((m, mi) => {
@@ -111,19 +118,19 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       const act = hasActuals(pva) ? pva : null;
       // Inflows in fixed order, then what was carried in, then any shortfall.
       const srcDefs: Omit<Node, "y0" | "y1">[] = incomesOf(m)
-        .map((ia) => ({ id: `${m.p}:s:${ia.itemId}`, name: item(ia.itemId)?.name ?? "Income", value: ia.amount, hue: cat(ia.categoryId)?.hue ?? 150, itemId: ia.itemId, actual: act?.items[ia.itemId]?.actual }));
-      if (m.carriedIn > 0) srcDefs.push({ id: `${m.p}:in`, name: "Carried in", value: m.carriedIn, hue: null, carry: true });
-      if (m.short > 0) srcDefs.push({ id: `${m.p}:short`, name: m.opening === null ? "Shortfall" : "Overdrawn", value: m.short, hue: null, neg: true });
+        .map((ia) => ({ id: `${m.p}:s:${ia.itemId}`, name: item(ia.itemId)?.name ?? "Income", value: ia.amount, hue: cat(ia.categoryId)?.hue ?? 150, itemId: ia.itemId, actual: act?.items[ia.itemId]?.actual, capped: ia.amount > cap }));
+      if (m.carriedIn > 0) srcDefs.push({ id: `${m.p}:in`, name: "Carried in", value: m.carriedIn, hue: null, carry: true, capped: m.carriedIn > cap });
+      if (m.short > 0) srcDefs.push({ id: `${m.p}:short`, name: m.opening === null ? "Shortfall" : "Overdrawn", value: m.short, hue: null, neg: true, capped: m.short > cap });
       // Outflows in fixed order, then what is carried forward.
       const sinkDefs: Omit<Node, "y0" | "y1">[] = catsOf(m)
-        .map((c) => ({ id: `${m.p}:c:${c.categoryId}`, name: cat(c.categoryId)?.name ?? "Category", value: c.amount, hue: cat(c.categoryId)?.hue ?? 40, actual: act?.categories.find((x) => x.categoryId === c.categoryId && x.kind === "expense")?.actual }));
+        .map((c) => ({ id: `${m.p}:c:${c.categoryId}`, name: cat(c.categoryId)?.name ?? "Category", value: c.amount, hue: cat(c.categoryId)?.hue ?? 40, actual: act?.categories.find((x) => x.categoryId === c.categoryId && x.kind === "expense")?.actual, capped: c.amount > cap }));
       if (m.forward > 0) sinkDefs.push({ id: `${m.p}:out`, name: m.opening === null ? "Left over" : "Carried forward", value: m.forward, hue: null, carry: true });
       // Stack: inflow zone, then outflow zone, centred in the height. Side nodes sit level with their slot on the bar.
       const defs = [...srcDefs, ...sinkDefs];
       const stackH = defs.reduce((t, d) => t + hDef(d), 0) + GAP * Math.max(0, defs.length - 1);
       const top = PAD_Y + Math.max(0, (height - PAD_Y * 2 - stackH) / 2);
       let y = top;
-      const sources: Node[] = srcDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
+      const sources: Node[] = srcDefs.map((d) => { const h = hDef(d); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
       const splitY = y;
       const sinks: Node[] = sinkDefs.map((d) => { const h = hDef(d); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
       const barBottom = Math.max(y - GAP, top + 8);
@@ -183,25 +190,45 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       <g data-testid={bar ? "flow-bar" : "flow-node"} onMouseEnter={() => setHover(n.id)} onClick={() => { if (n.itemId && onPick) onPick(n.itemId); }} style={{ cursor: n.itemId ? "pointer" : "default" }}>
         <rect x={x} y={n.y0} width={NODE_W} height={h} rx={Math.min(NODE_W / 2, h / 2)} fill={bar ? "var(--flow-bar)" : tone(n.hue, n.neg, n.carry)}
           opacity={active && !isActive(n.id) ? 0.6 : 1} style={{ transition: "opacity 200ms, y 220ms, height 220ms" }} />
+        {/* Taller than the scale allows: a break across the band, as on the strip. */}
+        {n.capped && (() => { const m = (n.y0 + n.y1) / 2; return <path d={`M${x - 3},${m + 2} L${x + 34},${m - 5} L${x + 34},${m - 1} L${x - 3},${m + 6} Z`} fill="var(--bg)" className="pointer-events-none" data-testid="flow-break" />; })()}
         {n.actual !== undefined && n.value > 0 && (
           <rect x={x + 2} y={n.y1 - Math.min(1, n.actual / n.value) * h} width={NODE_W - 4} height={Math.min(1, n.actual / n.value) * h} rx={(NODE_W - 4) / 2} fill="var(--ink)" opacity={0.4} />
         )}
       </g>
     );
   };
-  const Label = ({ n, x, anchor }: { n: Node; x: number; anchor: "start" | "end" }) => {
-    const h = n.y1 - n.y0;
-    if (h < 6) return null;
-    const cy = (n.y0 + n.y1) / 2;
-    const two = h >= 28;
-    return (
-      <text x={x} y={two ? cy - 2 : cy + 4} textAnchor={anchor} fontSize={12} className="pointer-events-none">
-        <tspan className={cx("fill-[color:var(--ink)]", n.neg && "fill-[color:var(--neg)]")} fontWeight={500}>{n.name}</tspan>
-        {two ? <tspan x={x} dy={14} className="fill-[color:var(--muted)] tnum" fontSize={11}>{fmtMoney(n.value, code, { compact: true })}</tspan>
-             : <tspan className="fill-[color:var(--muted)] tnum" fontSize={11}> {fmtMoney(n.value, code, { compact: true })}</tspan>}
-      </text>
-    );
+  // Labels: each wants the middle of its stream; crowded ones are nudged apart (down, then back up if they run
+  // off the bottom) and a hairline ties a moved label to its stream. Every stream keeps its name.
+  const placeLabels = (nodes: Node[]) => {
+    const L = nodes.map((n) => { const two = n.y1 - n.y0 >= 28; const lh = two ? 28 : 14; return { n, two, lh, y: (n.y0 + n.y1) / 2 - lh / 2 }; });
+    for (let k = 1; k < L.length; k++) L[k]!.y = Math.max(L[k]!.y, L[k - 1]!.y + L[k - 1]!.lh + 2);
+    const bottom = H - 26;
+    for (let k = L.length - 1; k >= 0; k--) {
+      const lim = k === L.length - 1 ? bottom : L[k + 1]!.y - 2;
+      if (L[k]!.y + L[k]!.lh > lim) L[k]!.y = lim - L[k]!.lh;
+    }
+    return L;
   };
+  const Labels = ({ nodes, x, anchor }: { nodes: Node[]; x: number; anchor: "start" | "end" }) => (
+    <>
+      {placeLabels(nodes).map(({ n, two, lh, y }) => {
+        const cy = (n.y0 + n.y1) / 2, ly = y + lh / 2, moved = Math.abs(ly - cy) > 3;
+        const tx = anchor === "end" ? x - (moved ? 10 : 0) : x + (moved ? 10 : 0);
+        return (
+          <g key={n.id} className="pointer-events-none">
+            {moved && <path d={`M${x + (anchor === "end" ? 6 : -6)},${cy} L${anchor === "end" ? x - 6 : x + 6},${ly}`} stroke="var(--muted)" strokeOpacity={0.5} fill="none" />}
+            <text x={tx} y={two ? y + 11 : y + 11} textAnchor={anchor} fontSize={12}>
+              <tspan className={cx("fill-[color:var(--ink)]", n.neg && "fill-[color:var(--neg)]")} fontWeight={500}>{n.name}</tspan>
+              {two ? <tspan x={tx} dy={14} className="fill-[color:var(--muted)] tnum" fontSize={11}>{fmtMoney(n.value, code, { compact: true })}</tspan>
+                   : <tspan className="fill-[color:var(--muted)] tnum" fontSize={11}> {fmtMoney(n.value, code, { compact: true })}</tspan>}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
+
 
   return (
     <div className="flex flex-col" style={{ width, height }} data-testid="flow-view">
@@ -240,8 +267,8 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
               <NodeRect n={f.month} x={f.x0 + MONTH_X} bar />
               <line x1={f.x0 + MONTH_X - 3} x2={f.x0 + MONTH_X + NODE_W + 3} y1={f.splitY - GAP / 2} y2={f.splitY - GAP / 2} stroke="var(--bg)" strokeWidth={2} className="pointer-events-none" />
               {f.sinks.map((n) => <NodeRect key={n.id} n={n} x={f.x0 + SINK_X} />)}
-              {f.sources.map((n) => <Label key={n.id} n={n} x={f.x0 + SRC_X - 8} anchor="end" />)}
-              {f.sinks.map((n) => <Label key={n.id} n={n} x={f.x0 + SINK_X + NODE_W + 8} anchor="start" />)}
+              <Labels nodes={f.sources} x={f.x0 + SRC_X - 8} anchor="end" />
+              <Labels nodes={f.sinks} x={f.x0 + SINK_X + NODE_W + 8} anchor="start" />
               <g className="pointer-events-none">
                 <rect x={f.x0 + MONTH_X + NODE_W / 2 - 34} y={f.month.y0 - 28} width={68} height={20} rx={10} fill={selected ? "var(--accent)" : "var(--surface-glass-2)"} stroke={selected ? "none" : "var(--border)"} />
                 <text x={f.x0 + MONTH_X + NODE_W / 2} y={f.month.y0 - 14} textAnchor="middle" fontSize={11} fontWeight={600} className={selected ? "fill-[color:var(--accent-ink)]" : "fill-[color:var(--ink)]"}>{periodLabel(f.p, LOCALE)}</text>
