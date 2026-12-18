@@ -9,6 +9,24 @@ import { Button, IconButton, MoneyInput, cx } from "./ui";
 
 interface Part { id: string; value: number; hue: number }
 
+/** A smooth path through the points that never overshoots them (monotone cubic, Fritsch–Carlson). */
+function smoothPath(pts: readonly (readonly [number, number])[]): string | null {
+  const n = pts.length;
+  if (n === 0) return null;
+  if (n === 1) return `M${pts[0]![0]},${pts[0]![1]}`;
+  const dx: number[] = [], m: number[] = [];
+  for (let i = 0; i < n - 1; i++) { dx.push(pts[i + 1]![0] - pts[i]![0]); m.push((pts[i + 1]![1] - pts[i]![1]) / (dx[i] || 1)); }
+  const t: number[] = [m[0]!];
+  for (let i = 1; i < n - 1; i++) t.push(m[i - 1]! * m[i]! <= 0 ? 0 : (3 * (dx[i - 1]! + dx[i]!)) / ((2 * dx[i]! + dx[i - 1]!) / m[i - 1]! + (dx[i]! + 2 * dx[i - 1]!) / m[i]!));
+  t.push(m[n - 2]!);
+  let d = `M${pts[0]![0]},${pts[0]![1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i]!, [x1, y1] = pts[i + 1]!, h = dx[i]! / 3;
+    d += ` C${x0 + h},${y0 + t[i]! * h} ${x1 - h},${y1 - t[i + 1]! * h} ${x1},${y1}`;
+  }
+  return d;
+}
+
 /** One bar cut into its streams, first stream on top like the flow, all in the flow's tones. Each stream takes its
  *  plain share of the bar. */
 function Stack({ id, x, top, w, h, rx, parts }: { id: string; x: number; top: number; w: number; h: number; rx: number; parts: Part[] }) {
@@ -126,7 +144,19 @@ export function Timeline() {
   const pts = balances.map((b, i) => (b === null ? null : [cxOf(i), by(b)] as const)).filter((x): x is readonly [number, number] => x !== null);
   const linePts = pts.map(([x, y]) => `${x},${y}`).join(" ");
   const zeroY = known.length ? by(0) : null;
-  const areaPts = pts.length && zeroY !== null ? `${pts[0]![0]},${zeroY} ${linePts} ${pts[pts.length - 1]![0]},${zeroY}` : null;
+  const curve = smoothPath(pts);
+  const areaPath = curve && pts.length > 1 ? `${curve} L${pts[pts.length - 1]![0]},${TOP + CHART_H} L${pts[0]![0]},${TOP + CHART_H} Z` : null;
+  // Below zero the wash fills only between the line and zero: the hole the plan digs.
+  const debtPath = curve && pts.length > 1 && zeroY !== null ? `${curve} L${pts[pts.length - 1]![0]},${zeroY} L${pts[0]![0]},${zeroY} Z` : null;
+  // Where the money first runs out: the point the line crosses zero.
+  const crossing = (() => {
+    if (zeroY === null || bMin >= 0) return null;
+    for (let k = 1; k < pts.length; k++) {
+      const [xa, ya] = pts[k - 1]!, [xb, yb] = pts[k]!;
+      if (ya <= zeroY && yb > zeroY) return [xa + ((zeroY - ya) / (yb - ya)) * (xb - xa), zeroY] as const;
+    }
+    return pts[0]![1] > zeroY ? pts[0]! : null;
+  })();
   const showMonths = colW >= 20;
   const fromX = (clientX: number) => {
     const el = stripRef.current; if (!el) return null;
@@ -172,6 +202,13 @@ export function Timeline() {
         <svg width={Math.max(0, width)} height={svgH} className="block overflow-visible">
           <defs>
             {zeroY !== null && <clipPath id="tl-below-zero"><rect x={0} y={zeroY} width={Math.max(0, width)} height={svgH} /></clipPath>}
+            {zeroY !== null && <clipPath id="tl-above-zero"><rect x={0} y={-20} width={Math.max(0, width)} height={zeroY + 20} /></clipPath>}
+            <linearGradient id="tl-wash" gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={TOP} y2={zeroY !== null && bMin < 0 ? zeroY : TOP + CHART_H}>
+              <stop offset="0" stopColor="var(--ink)" stopOpacity={0.1} /><stop offset="1" stopColor="var(--ink)" stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="tl-wash-neg" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--neg)" stopOpacity={0.04} /><stop offset="1" stopColor="var(--neg)" stopOpacity={0.16} />
+            </linearGradient>
           </defs>
           {/* The baseline both bars stand on. */}
           <line x1={0} x2={width} y1={baseY + 0.5} y2={baseY + 0.5} stroke="var(--border)" />
@@ -216,11 +253,29 @@ export function Timeline() {
             );
           })}
           {/* The running balance. */}
-          {zeroY !== null && bMin < 0 && <line x1={0} x2={width} y1={zeroY} y2={zeroY} stroke="var(--neg)" strokeDasharray="2 3" opacity={0.6} className="pointer-events-none" />}
-          {areaPts && <polygon points={areaPts} fill="var(--accent)" opacity={0.08} className="pointer-events-none" />}
-          {linePts && <polyline points={linePts} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="pointer-events-none" style={{ transition: "points 200ms" }} />}
-          {linePts && bMin < 0 && <polyline points={linePts} fill="none" stroke="var(--neg)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" clipPath="url(#tl-below-zero)" className="pointer-events-none" />}
-          {pts.map(([x, y], i) => (balances[periods.indexOf(shownPeriod)] !== null && cxOf(periods.indexOf(shownPeriod)) === x ? <circle key={i} cx={x} cy={y} r={3.5} fill="var(--bg)" stroke={(balance ?? 0) < 0 ? "var(--neg)" : "var(--accent)"} strokeWidth={2} className="pointer-events-none" /> : null))}
+          {/* The running balance: a smooth line in ink with a soft wash under it; red only where the money is gone. */}
+          <g className="pointer-events-none" data-testid="balance-line">
+            {areaPath && <path d={areaPath} fill="url(#tl-wash)" clipPath={zeroY !== null && bMin < 0 ? "url(#tl-above-zero)" : undefined} />}
+            {debtPath && bMin < 0 && <path d={debtPath} fill="url(#tl-wash-neg)" clipPath="url(#tl-below-zero)" />}
+            {curve && <path d={curve} fill="none" stroke="var(--ink)" strokeOpacity={0.7} strokeWidth={1.5} strokeLinecap="round" clipPath={bMin < 0 ? "url(#tl-above-zero)" : undefined} />}
+            {curve && bMin < 0 && <path d={curve} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeLinecap="round" clipPath="url(#tl-below-zero)" />}
+            {crossing && <circle cx={crossing[0]} cy={crossing[1]} r={3} fill="var(--neg)" data-testid="balance-zero" />}
+            {(() => {
+              const k = periods.indexOf(shownPeriod), b = balances[k];
+              if (k < 0 || b === null || b === undefined) return null;
+              const x = cxOf(k), y = by(b), neg = b < 0;
+              const label = fmtMoney(b, project.currency, { compact: true });
+              const right = x + 70 < width;
+              return (
+                <g style={{ transition: "transform 180ms cubic-bezier(.2,0,0,1)" }}>
+                  <circle cx={x} cy={y} r={3.5} fill="var(--bg)" stroke={neg ? "var(--neg)" : "var(--ink)"} strokeWidth={1.5} />
+                  <text x={right ? x + 8 : x - 8} y={y - 6 < TOP + 4 ? y + 14 : y - 6} textAnchor={right ? "start" : "end"} fontSize={10} fontWeight={600}
+                    className={cx("tnum", neg ? "fill-[color:var(--neg)]" : "fill-[color:var(--ink)]")}
+                    style={{ paintOrder: "stroke", stroke: "var(--bg)", strokeWidth: 3, strokeLinejoin: "round" }} data-testid="balance-dot-label">{label}</text>
+                </g>
+              );
+            })()}
+          </g>
           {/* The frame: the month on screen. */}
           <rect x={x0(idx) - 3} y={TOP - 5} width={colW + 6} height={CHART_H + 10} rx={7} fill="none" stroke="var(--accent)" strokeWidth={2} className="pointer-events-none" style={{ transition: "x 180ms cubic-bezier(.2,0,0,1)" }} />
         </svg>
