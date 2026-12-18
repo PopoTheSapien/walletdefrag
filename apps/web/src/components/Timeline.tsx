@@ -46,6 +46,19 @@ function Stack({ id, x, top, w, h, rx, parts }: { id: string; x: number; top: nu
 
 const CHART_H = 76, LABEL_H = 18, GAP = 10, TOP = 16, PAIR_GAP = 1;
 
+type Tone = "ink" | "income" | "expense" | "pos" | "neg";
+const TONE: Record<Tone, string> = { ink: "text-ink", income: "text-[color:var(--income)]", expense: "text-[color:var(--expense)]", pos: "text-pos", neg: "text-neg" };
+
+/** A figure the way the cards show one: the amount first, a small label under it. */
+function Figure({ value, label, tone = "ink", testId }: { value: string; label: string; tone?: Tone; testId?: string }) {
+  return (
+    <div className="flex flex-col items-start leading-tight tnum" data-testid={testId}>
+      <span className={cx("text-[15px] font-semibold", TONE[tone])}>{value}</span>
+      <span className="text-[11px] text-muted">{label}</span>
+    </div>
+  );
+}
+
 /** "Starting with R X · runs out Apr 2027": the lump-sum runway, with the figure editable in place. */
 export function RunwayLine({ project }: { project: Project }) {
   const setStartingBalance = useStore((s) => s.setStartingBalance);
@@ -56,24 +69,25 @@ export function RunwayLine({ project }: { project: Project }) {
   const rw = useMemo(() => runway(project, opening, now, 120), [project, opening, now]);
   const code = project.currency;
   const commit = () => { const v = parseMoneyInput(text, code); if (v !== null) setStartingBalance(v); setEditing(false); };
-  let verdict: { text: string; tone: "pos" | "neg" | "muted" };
-  if (rw.runsOutAt) verdict = rw.monthsLeft === 0 ? { text: "short from this month", tone: "neg" } : { text: `runs out ${periodLabel(rw.runsOutAt, LOCALE)} · ${rw.monthsLeft} month${rw.monthsLeft === 1 ? "" : "s"}`, tone: "neg" };
-  else if (rw.averageNet > 0) verdict = { text: `grows ${fmtMoney(rw.averageNet, code, { compact: true })} a month`, tone: "pos" };
-  else if (rw.averageNet < 0) verdict = { text: "lasts 10+ years", tone: "muted" };
-  else verdict = { text: "holds steady", tone: "muted" };
+  let verdict: { value: string; label: string; tone: Tone };
+  if (rw.runsOutAt) verdict = rw.monthsLeft === 0 ? { value: "now", label: "short from this month", tone: "neg" } : { value: periodLabel(rw.runsOutAt, LOCALE), label: `runs out · ${rw.monthsLeft} month${rw.monthsLeft === 1 ? "" : "s"}`, tone: "neg" };
+  else if (rw.averageNet > 0) verdict = { value: fmtMoney(rw.averageNet, code, { compact: true }), label: "grows a month", tone: "pos" };
+  else if (rw.averageNet < 0) verdict = { value: "10+ years", label: "lasts", tone: "ink" };
+  else verdict = { value: "steady", label: "holds", tone: "ink" };
   return (
-    <div className="flex items-center gap-2 text-xs whitespace-nowrap" data-testid="runway">
-      <span className="text-muted">Start</span>
-      {editing ? (
-        <MoneyInput autoFocus className="!h-[32px] w-40 text-[14px]" currency={code} value={text} onChange={setText}
-          onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }} data-testid="starting-balance-input" />
-      ) : (
-        <button type="button" className="ctl ctl-sm ctl-ghost tnum text-[15px] font-semibold -mx-1 !h-[32px]" onClick={() => { setText(minorToText(opening, code)); setEditing(true); }} data-testid="starting-balance" title="Change the starting balance">
-          {fmtMoney(opening, code, { compact: true })}
-        </button>
-      )}
-      <span className="text-muted">·</span>
-      <span className={cx("tnum text-[14px] font-semibold", verdict.tone === "pos" && "text-pos", verdict.tone === "neg" && "text-neg", verdict.tone === "muted" && "text-muted")} data-testid="runway-verdict">{verdict.text}</span>
+    <div className="flex items-center gap-x-6 whitespace-nowrap tnum" data-testid="runway">
+      <div className="flex flex-col items-start leading-tight">
+        {editing ? (
+          <MoneyInput autoFocus className="!h-[30px] w-40 text-[14px]" currency={code} value={text} onChange={setText}
+            onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }} data-testid="starting-balance-input" />
+        ) : (
+          <button type="button" className="ctl ctl-sm ctl-ghost !text-[15px] !font-semibold -mx-2 !px-2 !h-[22px]" onClick={() => { setText(minorToText(opening, code)); setEditing(true); }} data-testid="starting-balance" title="Change the starting balance">
+            {fmtMoney(opening, code, { compact: true })}
+          </button>
+        )}
+        <span className="text-[11px] text-muted">start</span>
+      </div>
+      <div data-testid="runway-verdict"><Figure value={verdict.value} label={verdict.label} tone={verdict.tone} /></div>
     </div>
   );
 }
@@ -168,25 +182,27 @@ export function Timeline() {
 
   return (
     <div className="shrink-0 px-6 pt-3 pb-1 flex flex-col gap-1" data-testid="timeline">
-      {/* The one line of figures: the month in view and the runway. */}
-      <div className="flex items-center gap-x-3 gap-y-0 flex-wrap min-h-9">
-        <div className="flex items-center gap-0.5 shrink-0 -ml-1">
+      {/* The figures for the month in view and the runway, on the same frosted sheet as the cards and in the
+          cards' own pattern: the figure first, a small label under it. In and out wear the income and spending colours. */}
+      <div className="sheet !rounded-[12px] flex items-center gap-x-6 gap-y-1 flex-wrap px-3 py-2">
+        <div className="flex items-center gap-1 shrink-0">
           <IconButton size="sm" label="Previous month" onClick={() => setPeriod(addPeriods(period, -1))} data-testid="prev-period"><ChevronLeft size={16} /></IconButton>
+          <span className="font-semibold text-ink text-base tnum min-w-[84px] text-center" data-testid="period-title">{periodLabel(shownPeriod, LOCALE)}</span>
           <IconButton size="sm" label="Next month" onClick={() => setPeriod(addPeriods(period, 1))} data-testid="next-period"><ChevronRight size={16} /></IconButton>
           {period !== now && <Button size="sm" variant="ghost" onClick={() => setPeriod(now)}>Today</Button>}
         </div>
-        <div className={cx("flex items-baseline gap-4 text-xs tnum whitespace-nowrap", peek && peek !== period && "opacity-80")}>
-          <span className="font-semibold text-ink text-base" data-testid="period-title">{periodLabel(shownPeriod, LOCALE)}</span>
+        <div className={cx("flex items-center gap-x-6 tnum whitespace-nowrap", peek && peek !== period && "opacity-80")}>
           {sel && (
-            <span className="text-muted" data-testid="summary">
-              in <span className="text-ink text-[15px] font-semibold">{fmtMoney(sel.proj.income, code, { compact: true })}</span> · out <span className="text-ink text-[15px] font-semibold">{fmtMoney(sel.proj.expense, code, { compact: true })}</span> ·{" "}
-              <span className={cx(sel.proj.surplus < 0 ? "text-neg" : "text-pos")} data-testid="period-surplus">{sel.proj.surplus < 0 ? "short" : "free"} <span className="text-[15px] font-semibold">{fmtMoney(Math.abs(sel.proj.surplus), code, { compact: true })}</span></span>
-            </span>
+            <div className="flex items-center gap-x-6" data-testid="summary">
+              <Figure value={fmtMoney(sel.proj.income, code, { compact: true })} label="in" tone="income" />
+              <Figure value={fmtMoney(sel.proj.expense, code, { compact: true })} label="out" tone="expense" />
+              <Figure value={fmtMoney(Math.abs(sel.proj.surplus), code, { compact: true })} label={sel.proj.surplus < 0 ? "short" : "free"} tone={sel.proj.surplus < 0 ? "neg" : "pos"} testId="period-surplus" />
+            </div>
           )}
-          {balance !== undefined && <span className={cx(balance < 0 ? "text-neg" : "text-muted")} data-testid="period-balance">balance <span className={cx("text-[15px] font-semibold", balance >= 0 && "text-ink")}>{fmtMoney(balance, code, { compact: true })}</span></span>}
+          {balance !== undefined && <Figure value={fmtMoney(balance, code, { compact: true })} label="balance at the end" tone={balance < 0 ? "neg" : "ink"} testId="period-balance" />}
           {pva && pva.actual.count > 0 && (
-            <span className="text-muted" data-testid="summary-actual">
-              so far out {fmtMoney(pva.actual.expense, code, { compact: true })}{pva.actual.expense > pva.plan.expense && pva.plan.expense > 0 && <span className="text-neg"> · over plan</span>}
+            <span data-testid="summary-actual">
+              <Figure value={fmtMoney(pva.actual.expense, code, { compact: true })} label={pva.actual.expense > pva.plan.expense && pva.plan.expense > 0 ? "so far out · over plan" : "so far out"} tone={pva.actual.expense > pva.plan.expense && pva.plan.expense > 0 ? "neg" : "ink"} />
             </span>
           )}
         </div>
