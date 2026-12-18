@@ -135,21 +135,10 @@ table.list tr.row { cursor: pointer; }
 table.list tr.row:hover td { background: color-mix(in oklab, var(--surface-2) 60%, transparent); }
 table.list tr.row.is-selected td { background: color-mix(in oklab, var(--accent) 10%, var(--surface)); }
 
-/* The backdrop: a faint sector grid, as on a disk map, on a plain surface that is a touch lighter at the top.
-   It fades out toward the bottom so the view finder and the river sit on calm ground. The glass panels blur it. */
-:root { --grid: oklch(0.945 0.005 95); --grid-strong: oklch(0.915 0.006 95); --bg-top: oklch(0.99 0.003 95); }
-@media (prefers-color-scheme: dark) { :root { --grid: oklch(0.21 0.008 260); --grid-strong: oklch(0.235 0.009 260); --bg-top: oklch(0.19 0.008 260); } }
-.ambient { position: absolute; inset: 0; pointer-events: none; overflow: hidden; background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 60%); }
-.ambient::before {
-  content: ""; position: absolute; inset: 0;
-  background-image:
-    linear-gradient(var(--grid-strong) 1px, transparent 1px), linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px),
-    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 128px 128px, 128px 128px, 32px 32px, 32px 32px;
-  background-position: -1px -1px;
-  mask-image: linear-gradient(180deg, black 0%, black 20%, transparent 85%);
-  -webkit-mask-image: linear-gradient(180deg, black 0%, black 20%, transparent 85%);
-}
+/* The backdrop: a plain surface, a touch lighter at the top. Nothing else. */
+:root { --bg-top: oklch(0.99 0.003 95); }
+@media (prefers-color-scheme: dark) { :root { --bg-top: oklch(0.19 0.008 260); } }
+.ambient { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 60%); }
 
 /* Thin, quiet scrollbars where a view scrolls sideways. */
 .scroll-x { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--muted) 35%, transparent) transparent; }

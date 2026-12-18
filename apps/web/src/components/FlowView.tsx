@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PeriodKey, PeriodProjection, PlanVsActual, Project, Transaction } from "@walletdefrag/domain";
 import { diffPeriods, periodLabel, periodOf, planVsActual, projectPeriod, runway, todayISO } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
-import { cx } from "./ui";
+import { Popover, cx } from "./ui";
 import { Plus } from "lucide-react";
 import { useStore } from "../store/useStore";
 
@@ -30,6 +30,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   const [hover, setHover] = useState<string | null>(null);
   const [pt, setPt] = useState<{ x: number; y: number } | null>(null);
   const hoverMonth = pt ? periods[Math.floor(pt.x / SEG_W)] ?? null : null;
+  const [menuFor, setMenuFor] = useState<PeriodKey | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const setFlowWindow = useStore((s) => s.setFlowWindow);
   const startOneOff = useStore((s) => s.startOneOff);
@@ -237,11 +238,23 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
           return <path key={l.id} d={d} fill="var(--flow-carry)" opacity={0.6} style={{ ...anim, d: `path("${d}")` } as React.CSSProperties} />;
         })}
       </svg>
-      {model.flows.filter((f) => f.p === period || f.p === hoverMonth).map((f) => (
-        <button key={`add-${f.p}`} type="button" className="ctl ctl-sm absolute flex items-center gap-1 text-xs whitespace-nowrap" style={{ left: f.x0 + SEG_W - 118, top: 6, animation: "fade-in 160ms" }}
-          onClick={() => startOneOff(f.p, "expense")} title={`Add a one-off expense in ${periodLabel(f.p, LOCALE)}`} data-testid="flow-one-off">
-          <Plus size={13} className="text-muted" />One-off
-        </button>
+      {model.flows.filter((f) => f.p === period || f.p === hoverMonth || f.p === menuFor).map((f) => (
+        <div key={`add-${f.p}`} className="absolute" style={{ left: f.x0 + SEG_W - 118, top: 6, animation: "fade-in 160ms" }}>
+          <Popover open={menuFor === f.p} onClose={() => setMenuFor(null)} align="end" width={168}
+            trigger={
+              <button type="button" className="ctl ctl-sm flex items-center gap-1 text-xs whitespace-nowrap" onClick={() => setMenuFor(menuFor === f.p ? null : f.p)}
+                title={`Add a one-off in ${periodLabel(f.p, LOCALE)}`} aria-expanded={menuFor === f.p} data-testid="flow-one-off">
+                <Plus size={13} className="text-muted" />One-off
+              </button>
+            }>
+            <button type="button" className="menu-item" onClick={() => { setMenuFor(null); startOneOff(f.p, "expense"); }} data-testid="one-off-expense">
+              <i className="inline-block w-2 h-2 rounded-[2px] bg-neg" />Expense
+            </button>
+            <button type="button" className="menu-item" onClick={() => { setMenuFor(null); startOneOff(f.p, "income"); }} data-testid="one-off-income">
+              <i className="inline-block w-2 h-2 rounded-[2px] bg-pos" />Income
+            </button>
+          </Popover>
+        </div>
       ))}
       {readout && pt && (() => {
         const { f, n, inflow, pct } = readout;

@@ -197,3 +197,18 @@ test("hovering a flow stream shows a readout with its amount and share", async (
   await page.mouse.move(5, 5);
   await expect(readout).toHaveCount(0);
 });
+
+test("a one-off income from the flow opens the income editor set to once", async ({ page }) => {
+  await freshApp(page);
+  await addItem(page, "Salary", "30000");
+  await page.getByRole("button", { name: "Flow", exact: true }).click();
+  await page.getByTestId("flow-one-off").first().click();
+  await page.getByTestId("one-off-income").click();
+  const form = page.getByTestId("group-income").getByTestId("item-form");
+  await expect(form).toBeVisible();
+  await expect(form).toContainText("Once");
+  await page.getByTestId("name").fill("Bonus");
+  await page.getByTestId("amount").fill("5000");
+  await page.getByTestId("save").click();
+  await expect(page.getByTestId("group-income").getByTestId("item-row").filter({ hasText: "Bonus" })).toContainText("Once");
+});
