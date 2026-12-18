@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Pencil, Plus } from "lucide-react";
 import { frequencyLabel, monthlyEquivalent, sortBy, todayISO, type Item, type Kind } from "@walletdefrag/domain";
 import { firstOfMonth } from "../store/draft";
 import { fmtDate, fmtMoney } from "../lib/format";
@@ -40,6 +40,7 @@ export function ItemList() {
   const project = useActiveProject();
   const startEdit = useStore((s) => s.startEdit);
   const startNew = useStore((s) => s.startNew);
+  const cancelDraft = useStore((s) => s.cancelDraft);
   const editingId = useStore((s) => s.editingId);
   const draftKind = useStore((s) => s.draft?.kind ?? null);
   const setHover = useStore((s) => s.setHover);
@@ -62,6 +63,8 @@ export function ItemList() {
   const Group = ({ kind, title, list, total }: { kind: Kind; title: string; list: Row[]; total: number }) => {
     const isOpen = open[kind];
     const adding = draftKind === kind && editingId === null;
+    // Collapsing a card ends any edit inside it; nothing stays half-edited out of sight.
+    const toggle = () => { if (isOpen && draftKind === kind) cancelDraft(); setOpen((o) => ({ ...o, [kind]: !o[kind] })); };
     return (
       <div className={cx("relative", !isOpen && list.length > 0 && "mb-3")} data-testid={`group-${kind}`} style={{ "--tint": kind === "income" ? "var(--pos)" : "var(--neg)" } as CSSProperties}>
         {!isOpen && list.length > 0 && (
@@ -72,7 +75,7 @@ export function ItemList() {
         )}
         <div className="glass relative">
           <div className="flex items-center gap-3 px-4 py-3">
-            <button type="button" className="flex items-center gap-3 flex-1 min-w-0 text-left" onClick={() => setOpen((o) => ({ ...o, [kind]: !o[kind] }))} aria-expanded={isOpen} data-testid={`toggle-${kind}`}>
+            <button type="button" className="flex items-center gap-3 flex-1 min-w-0 text-left" onClick={toggle} aria-expanded={isOpen} data-testid={`toggle-${kind}`}>
               <Ring segments={list.map((r) => ({ share: total > 0 ? r.monthly / total : 0, hue: r.hue }))} size={36} width={5} />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium leading-tight">{title}</span>
@@ -84,7 +87,7 @@ export function ItemList() {
               </span>
             </button>
             <IconButton size="sm" label={`Add ${kind}`} onClick={() => startNew(undefined, kind)} data-testid={`add-${kind}`}><Plus size={16} /></IconButton>
-            <IconButton size="sm" label={isOpen ? "Collapse" : "Expand"} onClick={() => setOpen((o) => ({ ...o, [kind]: !o[kind] }))}>
+            <IconButton size="sm" label={isOpen ? "Collapse" : "Expand"} onClick={toggle}>
               <ChevronDown size={16} className={cx("transition-transform", isOpen && "rotate-180")} />
             </IconButton>
           </div>
@@ -98,11 +101,12 @@ export function ItemList() {
                 return (
                   <li key={r.item.id}>
                     <button type="button" data-testid="item-row"
-                      className={cx("w-full grid grid-cols-[12px_minmax(0,1fr)_auto_7.5rem] items-center gap-3 px-4 h-10 text-left glass-row border-t border-[color:var(--glass-line)] first:border-t-0", editingId === r.item.id && "is-selected")}
+                      className="group w-full grid grid-cols-[12px_minmax(0,1fr)_auto_7.5rem] items-center gap-3 px-4 h-10 text-left glass-row border-t border-[color:var(--glass-line)] first:border-t-0"
+                      title="Click to edit"
                       onClick={() => startEdit(r.item.id)} onMouseEnter={() => setHover(r.item.id)} onMouseLeave={() => setHover(null)}>
                       <Swatch hue={r.hue} />
                       <span className="truncate text-[13px] font-medium">{r.item.name}</span>
-                      <span className="text-xs text-muted truncate">{scheduleLabel(s)}</span>
+                      <span className="text-xs text-muted truncate inline-flex items-center gap-1.5">{scheduleLabel(s)}<Pencil size={12} className="opacity-0 group-hover:opacity-70 transition-opacity" /></span>
                       <span className={cx("tnum text-[13px] text-right", kind === "income" && "text-pos")}>{fmtMoney(r.item.amount, code, { compact: true })}</span>
                     </button>
                   </li>

@@ -135,7 +135,7 @@ export function ItemEditor() {
       </div>
 
       <Field label="Category" error={problems.category} hint={!draft.categoryId && draft.categoryName.trim() ? "New category, created when you save" : undefined}>
-        <Combobox value={draft.categoryName} onChange={onCategoryText} onPick={onCategoryPick} options={catOptions} error={!!problems.category}
+        <Combobox testId="category" value={draft.categoryName} onChange={onCategoryText} onPick={onCategoryPick} options={catOptions} error={!!problems.category}
           placeholder="Pick one or type a new one" leading={selectedCat ? <Swatch hue={selectedCat.hue} /> : null} />
       </Field>
 

@@ -10,6 +10,8 @@ import { DRAFT_CATEGORY_ID, draftFromItem, draftFromQuickAdd, draftToItem, empty
 import { emptyTxnDraft, previewTxn, txnDraftFromTxn, txnDraftToTxn, type TxnDraft, type TxnProblems } from "./txnDraft";
 import type { View } from "../lib/treemap";
 
+export type ViewStyle = "square" | "grid" | "flow";
+
 export const APP_NAME = "WalletDefrag";
 
 export type Panel = "items" | "form";
@@ -24,6 +26,7 @@ interface State {
   compareId: string | null;
   period: PeriodKey;
   view: View;
+  style: ViewStyle;
   section: Section;
   panel: Panel;
   draft: ItemDraft | null;
@@ -47,6 +50,7 @@ interface State {
   setCompareId: (id: string | null) => void;
   setPeriod: (p: PeriodKey) => void;
   setView: (v: View) => void;
+  setStyle: (s: ViewStyle) => void;
   setStartingBalance: (minor: number) => void;
   setSection: (s: Section) => void;
   setPanel: (p: Panel) => void;
@@ -123,6 +127,7 @@ export const useStore = create<State>()((set, get) => {
     compareId: null,
     period: periodOf(todayISO()),
     view: "expense",
+    style: "square",
     section: "plan",
     panel: "items",
     draft: null,
@@ -198,6 +203,7 @@ export const useStore = create<State>()((set, get) => {
     setCompareId: (id) => set({ compareId: id }),
     setPeriod: (period) => set({ period }),
     setView: (view) => set({ view }),
+    setStyle: (style) => set({ style }),
     setStartingBalance: (minor) => { const p = active(); if (p) mutate(p.id, (x) => ({ ...x, startingBalance: minor })); },
     setSection: (section) => set({ section }),
     setPanel: (panel) => set({ panel }),
