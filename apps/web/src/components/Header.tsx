@@ -22,19 +22,24 @@ export function Header() {
           <span className="font-semibold">defrag</span> <span className="text-muted">my budget</span>
         </span>
       </div>
-      <ProjectMenu />
-      {/* Anchored left so the switches sit in the same spot whichever view is up. */}
-      {!comparing && <Segmented size="sm" value={style} onChange={setStyle} options={[{ value: "flow", label: "Flow" }, { value: "square", label: "Square" }]} />}
+      {/* The budget and how it is shown, on one frosted sheet like the figures line. The view switch is anchored
+          here so it sits in the same spot whichever view is up. */}
+      <div className="sheet dock">
+        <ProjectMenu />
+        {!comparing && <><span className="dock-sep" aria-hidden /><Segmented value={style} onChange={setStyle} options={[{ value: "flow", label: "Flow" }, { value: "square", label: "Square" }]} /></>}
+      </div>
       <div className="flex-1" />
-      <Button variant={section === "actuals" ? "primary" : "default"} onClick={() => setSection(section === "actuals" ? "plan" : "actuals")} data-testid="toggle-actuals">
-        <Receipt size={16} />
-        Actuals
-        {uncategorised > 0 && <span className="text-[11px] tnum px-1.5 py-0.5 rounded-[4px] bg-accent text-accent-ink" title="Uncategorised transactions">{uncategorised}</span>}
-      </Button>
-      <Button variant={comparing ? "primary" : "default"} onClick={() => setComparing(!comparing)} data-testid="compare-toggle">
-        {comparing ? <X size={16} /> : <GitCompareArrows size={16} />}
-        {comparing ? "Exit compare" : "Compare"}
-      </Button>
+      <div className="sheet dock">
+        <button type="button" className="dock-item" aria-pressed={section === "actuals"} onClick={() => setSection(section === "actuals" ? "plan" : "actuals")} data-testid="toggle-actuals">
+          <Receipt size={15} />
+          Actuals
+          {uncategorised > 0 && <span className="text-[11px] tnum px-1.5 py-0.5 rounded-[5px] bg-accent text-accent-ink" title="Uncategorised transactions">{uncategorised}</span>}
+        </button>
+        <button type="button" className="dock-item" aria-pressed={comparing} onClick={() => setComparing(!comparing)} data-testid="compare-toggle">
+          {comparing ? <X size={15} /> : <GitCompareArrows size={15} />}
+          {comparing ? "Exit compare" : "Compare"}
+        </button>
+      </div>
     </header>
   );
 }

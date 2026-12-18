@@ -25,8 +25,8 @@ export function ProjectMenu() {
 
   return (
     <Popover open={open} onClose={close} width={320} trigger={
-      <button type="button" className="ctl flex items-center gap-2 max-w-[300px]" onClick={() => { setOpen((o) => !o); setMode("list"); }} data-testid="project-menu">
-        <span className="truncate font-medium">{active.name}</span>
+      <button type="button" className="dock-item !text-ink max-w-[300px]" aria-expanded={open} onClick={() => { setOpen((o) => !o); setMode("list"); }} data-testid="project-menu">
+        <span className="truncate font-semibold">{active.name}</span>
         <span className="text-muted text-[11px] tracking-wider">{active.currency}</span>
         <ChevronDown size={16} className="text-muted shrink-0" />
       </button>
