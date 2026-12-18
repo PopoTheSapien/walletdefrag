@@ -140,25 +140,14 @@ export function Timeline() {
           <defs>
             {zeroY !== null && <clipPath id="tl-below-zero"><rect x={0} y={zeroY} width={Math.max(0, width)} height={svgH} /></clipPath>}
           </defs>
-          {/* What the flow view shows right now. */}
-          {flowWindow && (() => {
-            const a = periods.indexOf(flowWindow.from), b = periods.indexOf(flowWindow.to);
-            if (a < 0 || b < 0) return null;
-            const x = x0(a) - 3, w = (b - a + 1) * (colW + GAP) - GAP + 6;
-            return (
-              <g data-testid="flow-window" style={{ transition: "all 180ms cubic-bezier(.2,0,0,1)" }}>
-                <rect x={x} y={TOP - 6} width={w} height={CHART_H + 12} rx={8} fill="var(--accent)" opacity={0.07} />
-                <rect x={x} y={TOP - 6} width={w} height={CHART_H + 12} rx={8} fill="none" stroke="var(--accent)" strokeOpacity={0.35} strokeDasharray="4 3" />
-                <text x={x + 6} y={TOP - 9} fontSize={9} className="fill-[color:var(--accent)]" fontWeight={600}>on screen</text>
-              </g>
-            );
-          })()}
           {/* The baseline both bars stand on. */}
           <line x1={0} x2={width} y1={baseY + 0.5} y2={baseY + 0.5} stroke="var(--border)" />
           {cols.map(({ p, proj }, i) => {
             const x = x0(i);
             const future = p > now;
             const selected = p === period;
+            // Months the flow shows right now carry full colour; the rest stay quiet. Square view: all full.
+            const lit = !flowWindow || (p >= flowWindow.from && p <= flowWindow.to);
             const peeked = p === shownPeriod && !selected;
             const runsOut = rw?.runsOutAt === p;
             const deficit = proj.surplus < 0;
@@ -173,8 +162,8 @@ export function Timeline() {
                 {/* The whole column takes the click, not just the bars. */}
                 <rect x={x - GAP / 2} y={TOP - 6} width={colW + GAP} height={CHART_H + LABEL_H + 12} fill="transparent" />
                 {peeked && <rect x={x - 2} y={TOP - 4} width={colW + 4} height={CHART_H + 8} rx={6} fill="var(--accent)" opacity={0.06} />}
-                {inH > 0 && <rect x={x} y={yUp} width={barW} height={inH} rx={rx} fill="var(--pos)" opacity={0.42} style={{ transition: "y 200ms, height 200ms" }} />}
-                {outH > 0 && <rect x={xOut} y={yDn} width={barW} height={outH} rx={rx} fill="var(--neg)" opacity={0.36} style={{ transition: "y 200ms, height 200ms" }} />}
+                {inH > 0 && <rect x={x} y={yUp} width={barW} height={inH} rx={rx} fill="var(--pos)" opacity={lit ? 0.85 : 0.3} style={{ transition: "y 200ms, height 200ms, opacity 180ms" }} />}
+                {outH > 0 && <rect x={xOut} y={yDn} width={barW} height={outH} rx={rx} fill="var(--neg)" opacity={lit ? 0.8 : 0.26} style={{ transition: "y 200ms, height 200ms, opacity 180ms" }} />}
                 {deficit && <rect x={xOut} y={yDn - 4.5} width={barW} height={2.5} rx={1.25} fill="var(--neg)" opacity={0.7} />}
                 {runsOut && <rect x={x - 1} y={TOP - 3} width={colW + 2} height={CHART_H + 6} rx={6} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="3 3" />}
                 {(showYear || showMonths) && (
