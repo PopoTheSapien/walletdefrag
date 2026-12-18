@@ -14,6 +14,8 @@ interface MonthFlow { p: PeriodKey; x0: number; proj: PeriodProjection; opening:
 const NODE_W = 8, GAP = 8, PAD_Y = 30;
 // Within a segment: a label gutter, the sources, a run of ribbons, the month bar, a run of ribbons, the sinks, a label gutter.
 const L_GUT = 108, RUN = 128, R_GUT = 124;
+/** Height of the carried-forward band on the way out of a month. */
+const CARRY_OUT_H = 12;
 const SRC_X = L_GUT, MONTH_X = SRC_X + NODE_W + RUN, SINK_X = MONTH_X + NODE_W + RUN, SEG_W = SINK_X + NODE_W + R_GUT;
 
 function ribbon(xa: number, xb: number, y0a: number, y1a: number, y0b: number, y1b: number): string {
@@ -91,13 +93,16 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
     let scale = Infinity;
     for (const m of months) {
       const src = [...incomesOf(m).map((i) => f(i.amount)), ...(m.carriedIn > 0 ? [f(m.carriedIn)] : []), ...(m.short > 0 ? [f(m.short)] : [])];
-      const snk = [...catsOf(m).map((c) => f(c.amount)), ...(m.forward > 0 ? [f(m.forward)] : [])];
+      const snk = catsOf(m).map((c) => f(c.amount));
       const units = src.reduce((t, u) => t + u, 0) + snk.reduce((t, u) => t + u, 0);
-      const gaps = GAP * Math.max(0, src.length + snk.length - 1);
+      // Carried forward is a slim fixed band, not scaled: it takes its pixels off the top.
+      const gaps = GAP * Math.max(0, src.length + snk.length - (m.forward > 0 ? 0 : 1)) + (m.forward > 0 ? CARRY_OUT_H : 0);
       if (units > 0) scale = Math.min(scale, Math.max(0, usable - gaps) / units);
     }
     if (!Number.isFinite(scale)) scale = 0;
     const hOf = (v: number) => f(v) * scale;
+    // What leaves for next month is drawn slim here and opens to full size as it arrives as "Carried in".
+    const hDef = (d: Omit<Node, "y0" | "y1">) => (d.carry && d.id.endsWith(":out") ? Math.min(hOf(d.value), CARRY_OUT_H) : hOf(d.value));
     const hasActuals = (pva: PlanVsActual) => pva.actual.count > 0;
 
     const flows: MonthFlow[] = months.map((m, mi) => {
@@ -115,12 +120,12 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       if (m.forward > 0) sinkDefs.push({ id: `${m.p}:out`, name: m.opening === null ? "Left over" : "Carried forward", value: m.forward, hue: null, carry: true });
       // Stack: inflow zone, then outflow zone, centred in the height. Side nodes sit level with their slot on the bar.
       const defs = [...srcDefs, ...sinkDefs];
-      const stackH = defs.reduce((t, d) => t + hOf(d.value), 0) + GAP * Math.max(0, defs.length - 1);
+      const stackH = defs.reduce((t, d) => t + hDef(d), 0) + GAP * Math.max(0, defs.length - 1);
       const top = PAD_Y + Math.max(0, (height - PAD_Y * 2 - stackH) / 2);
       let y = top;
       const sources: Node[] = srcDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
       const splitY = y;
-      const sinks: Node[] = sinkDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
+      const sinks: Node[] = sinkDefs.map((d) => { const h = hDef(d); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
       const barBottom = Math.max(y - GAP, top + 8);
       const month: Node = { id: `${m.p}:m`, name: periodLabel(m.p, LOCALE), value: m.total, hue: null, y0: top, y1: barBottom };
       const links: Link[] = [
