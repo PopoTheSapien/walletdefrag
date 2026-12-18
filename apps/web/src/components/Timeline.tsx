@@ -53,7 +53,7 @@ export function Timeline() {
   const flowWindow = useStore((s) => s.flowWindow);
   const today = todayISO();
   const now = periodOf(today);
-  const horizon = useMemo(() => (project ? defaultHorizon(project, today) : { from: addPeriods(now, -3), to: addPeriods(now, 24) }), [project, today, now]);
+  const horizon = useMemo(() => (project ? defaultHorizon(project, today, txns.map((t) => t.date)) : { from: now, to: addPeriods(now, 24) }), [project, today, now, txns]);
   const periods = useMemo(() => periodRange(horizon.from, horizon.to), [horizon]);
   const stripRef = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState<string | null>(null);
@@ -75,12 +75,18 @@ export function Timeline() {
   const itemRank = new Map(project.items.map((i, k) => [i.id, k]));
   const catRank = new Map(project.categories.map((c, k) => [c.id, k]));
 
-  // Shared linear scale: the tallest income and the tallest spending share the chart, split at the middle line.
+  // Log scale, as in the flow: a month's total height is log2(1 + amount / base), and its segments share that
+  // height in proportion. The tallest income and the tallest spending split the chart at the middle line.
   const maxIn = Math.max(0, ...cols.map((c) => c.proj.income));
   const maxOut = Math.max(0, ...cols.map((c) => c.proj.expense));
+  const base = Math.max(1, maxIn, maxOut) / 150;
+  const lg = (v: number) => (v > 0 ? Math.log2(1 + v / base) : 0);
   const span = CHART_H - MID_GAP;
-  const unit = maxIn + maxOut > 0 ? span / (maxIn + maxOut) : 0;
-  const upH = maxIn + maxOut > 0 ? span * (maxIn / (maxIn + maxOut)) : span / 2;
+  const units = lg(maxIn) + lg(maxOut);
+  const upH = units > 0 ? span * (lg(maxIn) / units) : span / 2;
+  const dnH = span - upH;
+  const hUp = (income: number) => (maxIn > 0 ? upH * (lg(income) / lg(maxIn)) : 0);
+  const hDn = (expense: number) => (maxOut > 0 ? dnH * (lg(expense) / lg(maxOut)) : 0);
   const midY = TOP + upH + MID_GAP / 2;
   const x0 = (i: number) => i * (colW + GAP);
   const cxOf = (i: number) => x0(i) + colW / 2;
@@ -139,7 +145,7 @@ export function Timeline() {
         <svg width={Math.max(0, width)} height={svgH} className="block overflow-visible">
           <defs>
             {cols.map(({ p, proj }, i) => {
-              const inH = proj.income * unit, outH = proj.expense * unit;
+              const inH = hUp(proj.income), outH = hDn(proj.expense);
               return (
                 <g key={p}>
                   <clipPath id={`tl-up-${p}`}><rect x={x0(i)} y={midY - MID_GAP / 2 - inH} width={colW} height={inH} rx={Math.min(4, colW / 2)} /></clipPath>
@@ -175,15 +181,16 @@ export function Timeline() {
             const spends = proj.byCategory.filter((c) => c.kind === "expense" && c.amount > 0).sort((a, b) => (catRank.get(a.categoryId) ?? 0) - (catRank.get(b.categoryId) ?? 0));
             const { m, y } = periodParts(p);
             const showYear = m === 1 || i === 0;
+            const inH = hUp(proj.income), outH = hDn(proj.expense);
             let yUp = midY - MID_GAP / 2, yDn = midY + MID_GAP / 2;
             return (
               <g key={p} data-testid="mini-square" data-period={p} aria-pressed={selected} role="button" style={{ cursor: "pointer" }} opacity={future && !selected ? 0.9 : 1}>
                 {peeked && <rect x={x - 2} y={TOP - 4} width={colW + 4} height={CHART_H + 8} rx={6} fill="var(--accent)" opacity={0.06} />}
                 <g clipPath={`url(#tl-up-${p})`}>
-                  {incomes.map((it) => { const h = it.amount * unit; yUp -= h; return <rect key={it.itemId} x={x} y={yUp} width={colW} height={h} fill={tone(cat(it.categoryId)?.hue ?? 150)} stroke="var(--bg)" strokeWidth={1} style={{ transition: "y 200ms, height 200ms" }} />; })}
+                  {incomes.map((it) => { const h = proj.income > 0 ? inH * (it.amount / proj.income) : 0; yUp -= h; return <rect key={it.itemId} x={x} y={yUp} width={colW} height={h} fill={tone(cat(it.categoryId)?.hue ?? 150)} stroke="var(--bg)" strokeWidth={1} style={{ transition: "y 200ms, height 200ms" }} />; })}
                 </g>
                 <g clipPath={`url(#tl-dn-${p})`}>
-                  {spends.map((c) => { const h = c.amount * unit, yy = yDn; yDn += h; return <rect key={c.categoryId} x={x} y={yy} width={colW} height={h} fill={tone(cat(c.categoryId)?.hue ?? 40)} stroke="var(--bg)" strokeWidth={1} style={{ transition: "y 200ms, height 200ms" }} />; })}
+                  {spends.map((c) => { const h = proj.expense > 0 ? outH * (c.amount / proj.expense) : 0, yy = yDn; yDn += h; return <rect key={c.categoryId} x={x} y={yy} width={colW} height={h} fill={tone(cat(c.categoryId)?.hue ?? 40)} stroke="var(--bg)" strokeWidth={1} style={{ transition: "y 200ms, height 200ms" }} />; })}
                 </g>
                 {deficit && <rect x={x} y={yDn + 2} width={colW} height={2.5} rx={1.25} fill="var(--neg)" />}
                 {runsOut && <rect x={x - 1} y={TOP - 3} width={colW + 2} height={CHART_H + 6} rx={6} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="3 3" />}

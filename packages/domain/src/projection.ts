@@ -56,10 +56,13 @@ export function projectRange(project: Project, from: PeriodKey, to: PeriodKey): 
 export interface Horizon { from: PeriodKey; to: PeriodKey }
 
 /** Three months back and two years forward from today, stretched to cover every item's start. */
-export function defaultHorizon(project: Project, today: ISODate = todayISO()): Horizon {
+/** This month to two years out, stretched to cover every item's start and end and any extra dates given
+ *  (transactions, say). Months before this month appear only when something happens in them. */
+export function defaultHorizon(project: Project, today: ISODate = todayISO(), include: readonly ISODate[] = []): Horizon {
   const now = periodOf(today);
-  let from = addPeriods(now, -3);
+  let from = now;
   let to = addPeriods(now, 24);
+  for (const d of include) { const q = periodOf(d); if (q < from) from = q; if (q > to) to = q; }
   for (const it of project.items) {
     const s = periodOf(it.schedule.start);
     if (s < from) from = s;

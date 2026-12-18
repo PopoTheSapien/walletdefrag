@@ -49,7 +49,7 @@ export function BudgetView() {
   const txns = useEffectiveTransactions();
   const pva = useMemo(() => (project ? planVsActual(project, txns, period) : null), [project, txns, period]);
   const setPeriod = useStore((s) => s.setPeriod);
-  const flowPeriods = useMemo(() => { if (!project) return []; const h = defaultHorizon(project, todayISO()); return periodRange(h.from, h.to); }, [project]);
+  const flowPeriods = useMemo(() => { if (!project) return []; const h = defaultHorizon(project, todayISO(), txns.map((t) => t.date)); return periodRange(h.from, h.to); }, [project, txns]);
   const proj = pva?.plan ?? null;
   if (!project || !proj || !pva) return null;
   // The flow shows every month, so it only empties when the plan has no items at all.
