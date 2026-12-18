@@ -102,16 +102,16 @@ export function ItemList() {
                 if (editingId === r.item.id) return <li key={r.item.id} className="border-t border-[color:var(--glass-line)] first:border-t-0"><ItemEditor /></li>;
                 return (
                   <li key={r.item.id}>
-                    <button type="button" data-testid="item-row"
-                      className={cx("group w-full grid grid-cols-[12px_minmax(0,1fr)_auto_6.5rem_auto] items-center gap-3 px-4 h-10 text-left glass-row border-t border-[color:var(--glass-line)] first:border-t-0", !on && "opacity-60")}
-                      title="Click to edit"
-                      onClick={() => startEdit(r.item.id)} onMouseEnter={() => setHover(r.item.id)} onMouseLeave={() => setHover(null)}>
+                    <div data-testid="item-row"
+                      className={cx("group w-full grid grid-cols-[12px_minmax(0,1fr)_auto_6.5rem_auto_auto] items-center gap-3 pl-4 pr-3 h-10 text-left glass-row border-t border-[color:var(--glass-line)] first:border-t-0", !on && "opacity-60")}
+                      onMouseEnter={() => setHover(r.item.id)} onMouseLeave={() => setHover(null)}>
                       <Swatch hue={r.hue} className={cx(!on && "opacity-40")} />
                       <span className={cx("truncate text-[13px] font-medium", !on && "line-through decoration-muted/60")}>{r.item.name}</span>
-                      <span className="text-xs text-muted truncate inline-flex items-center gap-1.5">{on ? scheduleLabel(s) : "Off"}<Pencil size={12} className="opacity-0 group-hover:opacity-70 transition-opacity" /></span>
+                      <span className="text-xs text-muted truncate">{on ? scheduleLabel(s) : "Off"}</span>
                       <span className={cx("tnum text-[13px] text-right", kind === "income" && on && "text-pos", !on && "text-muted")}>{fmtMoney(r.item.amount, code, { compact: true })}</span>
+                      <IconButton size="sm" label={`Edit ${r.item.name}`} onClick={() => startEdit(r.item.id)} data-testid="item-edit" className="text-muted hover:text-ink"><Pencil size={14} /></IconButton>
                       <Switch size="sm" on={on} onChange={(v) => setItemEnabled(r.item.id, v)} label={on ? `Switch off ${r.item.name}` : `Switch on ${r.item.name}`} data-testid="item-switch" />
-                    </button>
+                    </div>
                   </li>
                 );
               })}

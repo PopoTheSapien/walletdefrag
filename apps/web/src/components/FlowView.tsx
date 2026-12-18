@@ -3,9 +3,10 @@ import type { PeriodKey, PeriodProjection, PlanVsActual, Project, Transaction } 
 import { diffPeriods, periodLabel, periodOf, planVsActual, projectPeriod, runway, todayISO } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { cx } from "./ui";
+import { Plus } from "lucide-react";
 import { useStore } from "../store/useStore";
 
-interface Node { id: string; name: string; value: number; real: number; hue: number | null; y0: number; y1: number; itemId?: string; neg?: boolean; carry?: boolean; actual?: number }
+interface Node { id: string; name: string; value: number; hue: number | null; y0: number; y1: number; itemId?: string; neg?: boolean; carry?: boolean; actual?: number }
 interface Link { id: string; from: Node; to: Node; xa: number; xb: number; y0a: number; y1a: number; y0b: number; y1b: number; hue: number | null; neg?: boolean; carry?: boolean }
 interface MonthFlow { p: PeriodKey; x0: number; proj: PeriodProjection; opening: number | null; closing: number | null; sources: Node[]; month: Node; sinks: Node[]; links: Link[]; carryOut: Node | null; splitY: number }
 
@@ -29,10 +30,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
   const [hover, setHover] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const setFlowWindow = useStore((s) => s.setFlowWindow);
-  const hidden = useStore((s) => s.hiddenFlow);
-  const toggleHidden = useStore((s) => s.toggleHiddenFlow);
-  const showAllFlow = useStore((s) => s.showAllFlow);
-  const LEGEND_H = 34;
+  const startOneOff = useStore((s) => s.startOneOff);
   // Tell the view finder which months are on screen.
   const report = () => {
     const el = scrollRef.current; if (!el || periods.length === 0) return;
@@ -56,43 +54,30 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
     const openingOf = (p: PeriodKey): number | null => (p < now ? null : p === now ? project.startingBalance ?? 0 : balanceAtEnd(periodsBefore(p)));
     const periodsBefore = (p: PeriodKey): PeriodKey => { const i = periods.indexOf(p); return periods[i - 1] ?? p; };
 
-    // Layout comes from the plan with every item switched on, so switching one off never moves the others.
-    const full: Project = { ...project, items: project.items.map((i) => (i.enabled === false ? { ...i, enabled: undefined } : i)) };
-    const rwFull = last && last >= now ? runway(full, full.startingBalance ?? 0, now, diffPeriods(now, last) + 1) : null;
-    const fullBalanceAtEnd = (p: PeriodKey): number | null => (!rwFull || p < now ? null : rwFull.points[diffPeriods(now, p)]?.balance ?? null);
-    const fullOpeningOf = (p: PeriodKey): number | null => (p < now ? null : p === now ? full.startingBalance ?? 0 : fullBalanceAtEnd(periodsBefore(p)));
+    // Only what is switched on is laid out, so turning something off closes its gap and the rest re-flow.
     const months = periods.map((p) => {
       const proj = projectPeriod(project, p);
-      const fullProj = projectPeriod(full, p);
       const opening = openingOf(p);
       const carriedIn = opening !== null && opening > 0 ? opening : 0;
       const available = carriedIn + proj.income;
       const total = Math.max(available, proj.expense);
-      const fo = fullOpeningOf(p);
-      const fCarriedIn = fo !== null && fo > 0 ? fo : 0;
-      const fAvailable = fCarriedIn + fullProj.income;
-      const fTotal = Math.max(fAvailable, fullProj.expense);
-      return { p, proj, fullProj, opening, closing: balanceAtEnd(p), carriedIn, total, short: total - available, forward: total - proj.expense,
-        fCarriedIn, fTotal, fShort: fTotal - fAvailable, fForward: fTotal - fullProj.expense };
+      return { p, proj, opening, closing: balanceAtEnd(p), carriedIn, total, short: total - available, forward: total - proj.expense };
     });
     const usable = height - PAD_Y * 2 - 12;
     // Heights are logarithmic: h = scale · log2(1 + amount / base). Big amounts are squeezed, small ones stay legible.
-    const maxTotal = Math.max(1, ...months.map((m) => m.fTotal));
+    const maxTotal = Math.max(1, ...months.map((m) => m.total));
     const base = maxTotal / 150;
     const f = (v: number) => (v > 0 ? Math.log2(1 + v / base) : 0);
     // Fixed order, never re-sorted: items as they stand in the project, categories as they stand in the project.
     const itemRank = new Map(project.items.map((i, k) => [i.id, k]));
     const catRank = new Map(project.categories.map((c, k) => [c.id, k]));
-    const visibleIncomes = (m: (typeof months)[number]) => m.fullProj.items.filter((i) => i.kind === "income" && i.amount > 0 && !hidden.has(`s:${i.itemId}`)).sort((x, y) => (itemRank.get(x.itemId) ?? 0) - (itemRank.get(y.itemId) ?? 0));
-    const visibleCats = (m: (typeof months)[number]) => m.fullProj.byCategory.filter((c) => c.kind === "expense" && c.amount > 0 && !hidden.has(`c:${c.categoryId}`)).sort((x, y) => (catRank.get(x.categoryId) ?? 0) - (catRank.get(y.categoryId) ?? 0));
-    const realIncome = (m: (typeof months)[number], itemId: string) => m.proj.items.find((i) => i.itemId === itemId)?.amount ?? 0;
-    const realCat = (m: (typeof months)[number], categoryId: string) => m.proj.byCategory.find((c) => c.kind === "expense" && c.categoryId === categoryId)?.amount ?? 0;
-    const carryOn = !hidden.has("carry");
+    const incomesOf = (m: (typeof months)[number]) => m.proj.items.filter((i) => i.kind === "income" && i.amount > 0).sort((x, y) => (itemRank.get(x.itemId) ?? 0) - (itemRank.get(y.itemId) ?? 0));
+    const catsOf = (m: (typeof months)[number]) => m.proj.byCategory.filter((c) => c.kind === "expense" && c.amount > 0).sort((x, y) => (catRank.get(x.categoryId) ?? 0) - (catRank.get(y.categoryId) ?? 0));
     // The cascade: a month bar is its inflows stacked on top of its outflows, so the scale fits both zones.
     let scale = Infinity;
     for (const m of months) {
-      const src = [...visibleIncomes(m).map((i) => f(i.amount)), ...(carryOn && m.fCarriedIn > 0 ? [f(m.fCarriedIn)] : []), ...(m.fShort > 0 ? [f(m.fShort)] : [])];
-      const snk = [...visibleCats(m).map((c) => f(c.amount)), ...(carryOn && m.fForward > 0 ? [f(m.fForward)] : [])];
+      const src = [...incomesOf(m).map((i) => f(i.amount)), ...(m.carriedIn > 0 ? [f(m.carriedIn)] : []), ...(m.short > 0 ? [f(m.short)] : [])];
+      const snk = [...catsOf(m).map((c) => f(c.amount)), ...(m.forward > 0 ? [f(m.forward)] : [])];
       const units = src.reduce((t, u) => t + u, 0) + snk.reduce((t, u) => t + u, 0);
       const gaps = GAP * Math.max(0, src.length + snk.length - 1);
       if (units > 0) scale = Math.min(scale, Math.max(0, usable - gaps) / units);
@@ -106,21 +91,21 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       const pva = planVsActual(project, txns, m.p);
       const act = hasActuals(pva) ? pva : null;
       // Inflows in fixed order, then what was carried in, then any shortfall.
-      const srcDefs: Omit<Node, "y0" | "y1">[] = visibleIncomes(m)
-        .map((ia) => ({ id: `${m.p}:s:${ia.itemId}`, name: item(ia.itemId)?.name ?? "Income", value: ia.amount, real: realIncome(m, ia.itemId), hue: cat(ia.categoryId)?.hue ?? 150, itemId: ia.itemId, actual: act?.items[ia.itemId]?.actual }));
-      if (carryOn && m.fCarriedIn > 0) srcDefs.push({ id: `${m.p}:in`, name: "Carried in", value: m.fCarriedIn, real: m.carriedIn, hue: null, carry: true });
-      if (m.fShort > 0) srcDefs.push({ id: `${m.p}:short`, name: m.opening === null ? "Shortfall" : "Overdrawn", value: m.fShort, real: m.short, hue: null, neg: true });
+      const srcDefs: Omit<Node, "y0" | "y1">[] = incomesOf(m)
+        .map((ia) => ({ id: `${m.p}:s:${ia.itemId}`, name: item(ia.itemId)?.name ?? "Income", value: ia.amount, hue: cat(ia.categoryId)?.hue ?? 150, itemId: ia.itemId, actual: act?.items[ia.itemId]?.actual }));
+      if (m.carriedIn > 0) srcDefs.push({ id: `${m.p}:in`, name: "Carried in", value: m.carriedIn, hue: null, carry: true });
+      if (m.short > 0) srcDefs.push({ id: `${m.p}:short`, name: m.opening === null ? "Shortfall" : "Overdrawn", value: m.short, hue: null, neg: true });
       // Outflows in fixed order, then what is carried forward.
-      const sinkDefs: Omit<Node, "y0" | "y1">[] = visibleCats(m)
-        .map((c) => ({ id: `${m.p}:c:${c.categoryId}`, name: cat(c.categoryId)?.name ?? "Category", value: c.amount, real: realCat(m, c.categoryId), hue: cat(c.categoryId)?.hue ?? 40, actual: act?.categories.find((x) => x.categoryId === c.categoryId && x.kind === "expense")?.actual }));
-      if (carryOn && m.fForward > 0) sinkDefs.push({ id: `${m.p}:out`, name: m.opening === null ? "Left over" : "Carried forward", value: m.fForward, real: m.forward, hue: null, carry: true });
+      const sinkDefs: Omit<Node, "y0" | "y1">[] = catsOf(m)
+        .map((c) => ({ id: `${m.p}:c:${c.categoryId}`, name: cat(c.categoryId)?.name ?? "Category", value: c.amount, hue: cat(c.categoryId)?.hue ?? 40, actual: act?.categories.find((x) => x.categoryId === c.categoryId && x.kind === "expense")?.actual }));
+      if (m.forward > 0) sinkDefs.push({ id: `${m.p}:out`, name: m.opening === null ? "Left over" : "Carried forward", value: m.forward, hue: null, carry: true });
       // Stack from the top: inflow zone, then outflow zone. Side nodes sit level with their slot on the bar.
       let y = PAD_Y;
       const sources: Node[] = srcDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
       const splitY = y;
       const sinks: Node[] = sinkDefs.map((d) => { const h = hOf(d.value); const n = { ...d, y0: y, y1: y + h }; y += h + GAP; return n; });
       const barBottom = Math.max(y - GAP, PAD_Y + 8);
-      const month: Node = { id: `${m.p}:m`, name: periodLabel(m.p, LOCALE), value: m.fTotal, real: m.total, hue: null, y0: PAD_Y, y1: barBottom };
+      const month: Node = { id: `${m.p}:m`, name: periodLabel(m.p, LOCALE), value: m.total, hue: null, y0: PAD_Y, y1: barBottom };
       const links: Link[] = [
         ...sources.map((n): Link => ({ id: `${n.id}>m`, from: n, to: month, xa: x0 + SRC_X + NODE_W, xb: x0 + MONTH_X, y0a: n.y0, y1a: n.y1, y0b: n.y0, y1b: n.y1, hue: n.hue, neg: n.neg, carry: n.carry })),
         ...sinks.map((n): Link => ({ id: `m>${n.id}`, from: month, to: n, xa: x0 + MONTH_X + NODE_W, xb: x0 + SINK_X, y0a: n.y0, y1a: n.y1, y0b: n.y0, y1b: n.y1, hue: n.hue, carry: n.carry })),
@@ -136,7 +121,7 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
       if (f.carryOut && into) carries.push({ id: `${f.p}>>${next!.p}`, from: f.carryOut, to: into, xa: f.x0 + SINK_X + NODE_W, xb: next!.x0 + SRC_X, y0a: f.carryOut.y0, y1a: f.carryOut.y1, y0b: into.y0, y1b: into.y1, hue: null, carry: true });
     });
     return { flows, carries, totalW: periods.length * SEG_W };
-  }, [project, txns, periods, height, now, hidden]);
+  }, [project, txns, periods, height, now]);
 
   // Keep the month on screen in view.
   useEffect(() => {
@@ -144,41 +129,25 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
     el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, [period]);
 
-  // Legend: every stream as a chip; click to hide or show it.
-  const legend = useMemo(() => {
-    const cat = (id: string) => project.categories.find((c) => c.id === id);
-    const items: { key: string; name: string; hue: number | null; carry?: boolean }[] = [];
-    const seenS = new Set<string>(), seenC = new Set<string>();
-    for (const p of periods) {
-      const proj = projectPeriod(project, p);
-      for (const ia of proj.items) if (ia.kind === "income" && ia.amount > 0 && !seenS.has(ia.itemId)) { seenS.add(ia.itemId); items.push({ key: `s:${ia.itemId}`, name: project.items.find((i) => i.id === ia.itemId)?.name ?? "Income", hue: cat(ia.categoryId)?.hue ?? 150 }); }
-      for (const c of proj.byCategory) if (c.kind === "expense" && c.amount > 0 && !seenC.has(c.categoryId)) { seenC.add(c.categoryId); items.push({ key: `c:${c.categoryId}`, name: cat(c.categoryId)?.name ?? "Category", hue: cat(c.categoryId)?.hue ?? 40 }); }
-    }
-    items.push({ key: "carry", name: "Carried balance", hue: null, carry: true });
-    return items;
-  }, [project, periods]);
-
   if (width <= 0 || height <= 0) return null;
   const active = hover ?? (highlightId ? `s:${highlightId}` : null);
   const isActive = (id: string) => !!active && (id === active || id.endsWith(active));
   const linkOn = (l: Link) => !active || isActive(l.from.id) || isActive(l.to.id);
   const tone = (hue: number | null, neg?: boolean, carry?: boolean) => neg ? "var(--neg)" : carry ? "var(--flow-carry)" : hue === null ? "var(--flow-mid)" : `oklch(var(--flow-l) var(--flow-c) ${hue})`;
   const anim = { transition: "d 220ms cubic-bezier(.2,0,0,1), opacity 200ms" } as const;
-  const H = height - LEGEND_H;
+  const H = height;
   const gid = (l: Link) => `fg-${l.id.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
-  const onShare = (n: Node) => (n.value > 0 ? Math.max(0, Math.min(1, n.real / n.value)) : 1);
   const NodeRect = ({ n, x, bar }: { n: Node; x: number; bar?: boolean }) => {
-    const h = Math.max(2, n.y1 - n.y0), share = bar ? 1 : onShare(n), hOn = h * share;
+    const h = Math.max(2, n.y1 - n.y0);
     return (
-    <g onMouseEnter={() => setHover(n.id)} onClick={() => { if (n.itemId && onPick) onPick(n.itemId); }} style={{ cursor: n.itemId ? "pointer" : "default" }}>
-      {share < 1 && <rect x={x + 0.5} y={n.y0 + 0.5} width={NODE_W - 1} height={h - 1} rx={NODE_W / 2} fill="none" stroke={tone(n.hue, n.neg, n.carry)} strokeDasharray="3 3" opacity={0.7} />}
-      {hOn > 0 && <rect x={x} y={n.y0} width={NODE_W} height={hOn} rx={Math.min(NODE_W / 2, hOn / 2)} fill={bar ? "var(--flow-bar)" : tone(n.hue, n.neg, n.carry)}
-        opacity={active && !isActive(n.id) ? 0.6 : 1} style={{ transition: "opacity 200ms, y 220ms, height 220ms" }} />}
-      {n.actual !== undefined && n.real > 0 && (
-        <rect x={x + 2} y={n.y1 - Math.min(1, n.actual / n.real) * (n.y1 - n.y0)} width={NODE_W - 4} height={Math.min(1, n.actual / n.real) * (n.y1 - n.y0)} rx={(NODE_W - 4) / 2} fill="var(--ink)" opacity={0.4} />
-      )}
-    </g>
+      <g onMouseEnter={() => setHover(n.id)} onClick={() => { if (n.itemId && onPick) onPick(n.itemId); }} style={{ cursor: n.itemId ? "pointer" : "default" }}>
+        <rect x={x} y={n.y0} width={NODE_W} height={h} rx={Math.min(NODE_W / 2, h / 2)} fill={bar ? "var(--flow-bar)" : tone(n.hue, n.neg, n.carry)}
+          opacity={active && !isActive(n.id) ? 0.6 : 1} style={{ transition: "opacity 200ms, y 220ms, height 220ms" }} />
+        {n.actual !== undefined && n.value > 0 && (
+          <rect x={x + 2} y={n.y1 - Math.min(1, n.actual / n.value) * h} width={NODE_W - 4} height={Math.min(1, n.actual / n.value) * h} rx={(NODE_W - 4) / 2} fill="var(--ink)" opacity={0.4} />
+        )}
+      </g>
     );
   };
   const Label = ({ n, x, anchor }: { n: Node; x: number; anchor: "start" | "end" }) => {
@@ -189,27 +158,14 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
     return (
       <text x={x} y={two ? cy - 2 : cy + 4} textAnchor={anchor} fontSize={12} className="pointer-events-none">
         <tspan className={cx("fill-[color:var(--ink)]", n.neg && "fill-[color:var(--neg)]")} fontWeight={500}>{n.name}</tspan>
-        {two ? <tspan x={x} dy={14} className="fill-[color:var(--muted)] tnum" fontSize={11}>{n.real > 0 ? fmtMoney(n.real, code, { compact: true }) : "off"}</tspan>
-             : <tspan className="fill-[color:var(--muted)] tnum" fontSize={11}> {n.real > 0 ? fmtMoney(n.real, code, { compact: true }) : "off"}</tspan>}
+        {two ? <tspan x={x} dy={14} className="fill-[color:var(--muted)] tnum" fontSize={11}>{fmtMoney(n.value, code, { compact: true })}</tspan>
+             : <tspan className="fill-[color:var(--muted)] tnum" fontSize={11}> {fmtMoney(n.value, code, { compact: true })}</tspan>}
       </text>
     );
   };
 
   return (
     <div className="flex flex-col" style={{ width, height }} data-testid="flow-view">
-      <div className="flex items-center gap-1.5 flex-wrap px-1 shrink-0" style={{ height: LEGEND_H }} data-testid="flow-legend">
-        {legend.map((l) => {
-          const off = hidden.has(l.key);
-          return (
-            <button key={l.key} type="button" onClick={() => toggleHidden(l.key)} aria-pressed={!off} title={off ? `Show ${l.name}` : `Hide ${l.name}`}
-              className={cx("inline-flex items-center gap-1.5 h-6 px-2 rounded-[6px] text-[11px] border transition-colors", off ? "border-border text-muted line-through decoration-muted/60" : "border-transparent text-ink hover:bg-[color:var(--surface-glass)]")}>
-              <i className="inline-block w-2.5 h-2.5 rounded-[3px]" style={{ background: l.carry ? "var(--flow-carry)" : `oklch(var(--flow-l) var(--flow-c) ${l.hue})`, opacity: off ? 0.4 : 1 }} />
-              {l.name}
-            </button>
-          );
-        })}
-        {hidden.size > 0 && <button type="button" onClick={showAllFlow} className="h-6 px-2 rounded-[6px] text-[11px] text-accent hover:bg-[color:var(--surface-glass)]">Show all</button>}
-      </div>
       <div ref={scrollRef} className="relative overflow-x-auto overflow-y-hidden scroll-smooth flex-1 min-h-0" onScroll={report}>
       <svg width={model.totalW} height={H} className="block" onMouseLeave={() => setHover(null)}>
         <defs>
@@ -232,12 +188,10 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
               {mi > 0 && <line x1={f.x0} x2={f.x0} y1={PAD_Y} y2={H - PAD_Y} stroke="var(--border)" strokeDasharray="2 4" />}
               {f.links.map((l) => {
                 const side = l.from.id.endsWith(":m") ? l.to : l.from;
-                const share = onShare(side);
-                const d = ribbon(l.xa, l.xb, l.y0a, l.y0a + (l.y1a - l.y0a) * share, l.y0b, l.y0b + (l.y1b - l.y0b) * share);
+                const d = ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b);
                 return (
                   <g key={l.id} onMouseEnter={() => setHover(side.id)}>
-                    {share < 1 && <path d={ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b)} fill="none" stroke={tone(l.hue, l.neg, l.carry)} strokeDasharray="3 3" opacity={0.5} />}
-                    {share > 0 && <path d={d} fill={`url(#${gid(l)})`} opacity={linkOn(l) ? (l.carry ? 0.6 : 0.8) : 0.3} style={{ ...anim, d: `path("${d}")` } as React.CSSProperties} />}
+                    <path d={d} fill={`url(#${gid(l)})`} opacity={linkOn(l) ? (l.carry ? 0.6 : 0.8) : 0.3} style={{ ...anim, d: `path("${d}")` } as React.CSSProperties} />
                   </g>
                 );
               })}
@@ -258,18 +212,18 @@ export function FlowView({ project, txns, periods, period, onPickPeriod, width, 
           );
         })}
         {model.carries.map((l) => {
-          const share = Math.min(onShare(l.from), onShare(l.to));
-          const d = ribbon(l.xa, l.xb, l.y0a, l.y0a + (l.y1a - l.y0a) * share, l.y0b, l.y0b + (l.y1b - l.y0b) * share);
-          return (
-            <g key={l.id}>
-              {share < 1 && <path d={ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b)} fill="none" stroke="var(--flow-carry)" strokeDasharray="3 3" opacity={0.5} />}
-              {share > 0 && <path d={d} fill="var(--flow-carry)" opacity={0.6} style={{ ...anim, d: `path("${d}")` } as React.CSSProperties} />}
-            </g>
-          );
+          const d = ribbon(l.xa, l.xb, l.y0a, l.y1a, l.y0b, l.y1b);
+          return <path key={l.id} d={d} fill="var(--flow-carry)" opacity={0.6} style={{ ...anim, d: `path("${d}")` } as React.CSSProperties} />;
         })}
       </svg>
+      {model.flows.map((f) => (
+        <button key={`add-${f.p}`} type="button" className="ctl ctl-sm absolute flex items-center gap-1 text-xs whitespace-nowrap" style={{ left: f.x0 + SEG_W - 118, top: 6 }}
+          onClick={() => startOneOff(f.p, "expense")} title={`Add a one-off expense in ${periodLabel(f.p, LOCALE)}`} data-testid="flow-one-off">
+          <Plus size={13} className="text-muted" />One-off
+        </button>
+      ))}
       {model.flows.length > 0 && model.flows.every((f) => f.sources.length === 0 && f.sinks.length === 0) && (
-        <div className="absolute inset-0 grid place-items-center text-sm text-muted">{hidden.size > 0 ? "Everything is hidden. Use the chips above to show streams." : "Nothing flows yet. Add income and spending on the left."}</div>
+        <div className="absolute inset-0 grid place-items-center text-sm text-muted">Nothing flows yet. Add income and spending on the left.</div>
       )}
       </div>
     </div>

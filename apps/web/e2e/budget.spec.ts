@@ -47,7 +47,7 @@ test("quick-add salary and rent, the square fills in live and the plan persists"
   // Summary reads In 30 000 / Out 15 000 / Free 15 000.
   const summary = page.getByTestId("summary");
   await expect(summary).toContainText("30");
-  await expect(summary).toContainText("Free");
+  await expect(summary).toContainText("free");
 
   // Persisted across reload.
   await page.reload();
@@ -113,14 +113,14 @@ test("plan items are grouped in cards, edit in place, and the cards collapse", a
   // Largest first → Rent before Groceries.
   await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText("Rent");
   // Clicking a row opens the editor in place, inside the same card; the other rows stay put.
-  await page.getByTestId("group-expense").getByTestId("item-row").filter({ hasText: "Groceries" }).click();
+  await page.getByTestId("group-expense").getByTestId("item-row").filter({ hasText: "Groceries" }).getByTestId("item-edit").click();
   await expect(page.getByTestId("group-expense").getByTestId("item-form")).toBeVisible();
   await expect(page.getByTestId("group-expense").getByTestId("item-row")).toHaveCount(1);
   await page.getByTestId("amount").fill("13000");
   await page.getByTestId("save").click();
   await expect(page.getByTestId("group-expense").getByTestId("item-row").first()).toContainText("Groceries");
   // Escape cancels an edit without saving.
-  await page.getByTestId("group-expense").getByTestId("item-row").first().click();
+  await page.getByTestId("group-expense").getByTestId("item-row").first().getByTestId("item-edit").click();
   await page.getByTestId("amount").fill("1");
   await page.getByTestId("amount").press("Escape");
   await expect(page.getByTestId("item-form")).toHaveCount(0);

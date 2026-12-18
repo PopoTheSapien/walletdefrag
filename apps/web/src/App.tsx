@@ -5,7 +5,6 @@ import { SidePanel } from "./components/SidePanel";
 import { BudgetView } from "./components/BudgetView";
 import { CompareView } from "./components/CompareView";
 import { Timeline } from "./components/Timeline";
-import { BalanceWave } from "./components/BalanceWave";
 
 export function App() {
   const loaded = useStore((s) => s.loaded);
@@ -18,11 +17,10 @@ export function App() {
       <Header />
       <main className="flex-1 min-h-0 relative">
         <div className="ambient" aria-hidden><i className="a1" /><i className="a2" /><i className="a3" /></div>
-        <BalanceWave />
         <div className="relative h-full grid grid-cols-[560px_minmax(0,1fr)]">
           <aside className="min-h-0"><SidePanel /></aside>
           <section className="min-h-0 min-w-0 flex flex-col">
-            <div className="flex-1 min-h-0 p-6">{comparing ? <CompareView /> : <BudgetView />}</div>
+            <div className="flex-1 min-h-0 px-6 pt-5 pb-3">{comparing ? <CompareView /> : <BudgetView />}</div>
             <Timeline />
           </section>
         </div>
