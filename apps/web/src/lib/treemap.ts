@@ -67,8 +67,8 @@ export function buildTree(project: Project, proj: PeriodProjection, view: View):
   if (view === "both") {
     return {
       id: "root", type: "root", name: "Budget", hue: 0, children: [
-        { id: "side:in", type: "side", name: "Where it comes from", hue: 0, children: sideChildren(project, proj, "income") },
-        { id: "side:out", type: "side", name: "Where it goes", hue: 0, children: sideChildren(project, proj, "expense") },
+        { id: "side:in", type: "side", name: "Income", hue: 0, children: sideChildren(project, proj, "income") },
+        { id: "side:out", type: "side", name: "Spending", hue: 0, children: sideChildren(project, proj, "expense") },
       ],
     };
   }
@@ -101,10 +101,12 @@ export function layoutTree(root: TNode, size: number): LaidNode[] {
     .tile(tile)
     .paddingInner(3)
     .paddingOuter(0)
-    .paddingTop((d) => (d.depth >= 1 && d.children && d.y1 - d.y0 > 44 && d.x1 - d.x0 > 56 ? (d.data.type === "side" || d.depth === 1 ? 22 : 18) : d.depth >= 1 && d.children ? 3 : 0))
-    .paddingLeft((d) => (d.depth >= 1 && d.children ? 3 : 0))
-    .paddingRight((d) => (d.depth >= 1 && d.children ? 3 : 0))
-    .paddingBottom((d) => (d.depth >= 1 && d.children ? 3 : 0));
+    // A side (income or spending, in Both) is no group of its own: no heading, no frame, the colours tell them
+    // apart. Only a small gap separates the two halves.
+    .paddingTop((d) => (d.data.type === "side" ? 0 : d.depth >= 1 && d.children && d.y1 - d.y0 > 44 && d.x1 - d.x0 > 56 ? (d.depth === 1 ? 22 : 18) : d.depth >= 1 && d.children ? 3 : 0))
+    .paddingLeft((d) => (d.data.type === "side" ? 0 : d.depth >= 1 && d.children ? 3 : 0))
+    .paddingRight((d) => (d.data.type === "side" ? 0 : d.depth >= 1 && d.children ? 3 : 0))
+    .paddingBottom((d) => (d.data.id === "side:in" ? 5 : d.data.type === "side" ? 0 : d.depth >= 1 && d.children ? 3 : 0));
   const laid = tm(h);
   return laid.descendants().filter((d) => d.depth >= 1);
 }

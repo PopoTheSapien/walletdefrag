@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type PeriodKey, type PeriodProjection, type PlanVsActual, type Project, periodLabel } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
-import { cx } from "./ui";
+import { Segmented, cx } from "./ui";
 import { buildTree, layoutTree, type LaidNode, type View } from "../lib/treemap";
 
 const EASE = [0.2, 0, 0, 1] as const;
@@ -26,8 +26,10 @@ function fillRatio(node: LaidNode, actuals: PlanVsActual | null | undefined): nu
 /** Room the panel adds around the square: the month pill above, the figures below, 12px of panel each side. */
 export const SQUARE_PAD = { x: 24, top: 40, bottom: 34 } as const;
 
-export function BudgetSquare({ project, proj, view, size, period, highlightId, onPick, actuals }: {
+export function BudgetSquare({ project, proj, view, size, period, highlightId, onPick, actuals, onViewChange }: {
   project: Project; proj: PeriodProjection; view: View; size: number; period?: PeriodKey; highlightId?: string | null; onPick?: (itemId: string) => void; actuals?: PlanVsActual | null;
+  /** When given, the Spending / Income / Both switch sits on the panel's header row, right of the month. */
+  onViewChange?: (v: View) => void;
 }) {
   const reduce = useReducedMotion();
   const nodes = useMemo(() => (size > 0 ? layoutTree(buildTree(project, proj, view), size) : []), [project, proj, view, size]);
@@ -43,8 +45,13 @@ export function BudgetSquare({ project, proj, view, size, period, highlightId, o
   return (
     <div className="relative rounded-[12px] flex flex-col items-center" style={{ width: size + SQUARE_PAD.x, padding: "0 12px 12px", background: "color-mix(in oklab, var(--accent) 7%, transparent)" }}
       onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMouse({ x: e.clientX - r.left, y: e.clientY - r.top }); }}>
-      <div className="h-[40px] flex items-center">
+      <div className="h-[40px] w-full relative flex items-center justify-center">
         {period && <span className="inline-flex items-center h-5 px-2.5 rounded-[10px] text-[11px] font-semibold bg-accent text-accent-ink" data-testid="square-period">{periodLabel(period, LOCALE)}</span>}
+        {onViewChange && (
+          <div className="absolute right-0 top-1/2 -translate-y-1/2" data-testid="square-view-switch">
+            <Segmented size="sm" value={view} onChange={onViewChange} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }, { value: "both", label: "Both" }]} />
+          </div>
+        )}
       </div>
       <svg width={size} height={size} className="block overflow-visible" data-testid="budget-square" data-view={view}>
         {short && <rect x={0.5} y={0.5} width={size - 1} height={size - 1} rx={8} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="4 3" />}
@@ -93,17 +100,18 @@ function Block({ node, t, code, ratio, highlighted, hovered, onEnter, onLeave, o
   const cx = node.x0 + w / 2, cy = node.y0 + h / 2;
   const group = !!node.children;
   const free = d.type === "free";
-  // The flow's tones: a leaf is a full stream colour, a category a wash of it, a side a neutral panel.
+  // The flow's tones: a leaf is a full stream colour, a category a wash of it; a side draws nothing itself.
   const tone = `oklch(var(--flow-l) var(--flow-c) ${d.hue})`;
   const fill = free ? "none" : d.type === "side" ? "var(--flow-bar)" : group ? tone : d.type === "unsplit" ? tone : tone;
-  const fillOpacity = free ? 0 : d.type === "side" ? 0.22 : group ? 0.22 : d.type === "unsplit" ? 0.45 : 0.85;
+  const fillOpacity = free ? 0 : d.type === "side" ? 0 : group ? 0.22 : d.type === "unsplit" ? 0.45 : 0.85;
   const over = ratio !== null && ratio > 1.001;
   const stroke = highlighted || hovered ? "var(--accent)" : over ? "var(--neg)" : free ? "var(--border)" : "none";
   const fillH = ratio === null ? 0 : Math.min(1, ratio) * h;
   const fillColor = free ? "var(--neg)" : `oklch(calc(var(--flow-l) - 0.18) var(--flow-c) ${d.hue})`;
   const clipId = `clip-${d.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
-  const headerH = group ? (node.depth === 1 || d.type === "side" ? 22 : 18) : 0;
-  const showLabel = group ? h > 44 && w > 56 : w > 44 && h > 20;
+  const side = d.type === "side";
+  const headerH = group && !side ? (node.depth === 1 ? 22 : 18) : 0;
+  const showLabel = side ? false : group ? h > 44 && w > 56 : w > 44 && h > 20;
   const showAmount = !group && h > 40 && w > 60 && node.value !== undefined;
   const label = showLabel ? fit(d.name, w - 12) : "";
   const amount = showAmount ? fit(fmtMoney(node.value ?? 0, code, { compact: true }), w - 12, 6.4) : "";

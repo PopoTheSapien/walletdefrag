@@ -38,6 +38,7 @@ export function BudgetView({ coverLeft = 0 }: { coverLeft?: number }) {
   const project = useEffectiveProject();
   const period = useStore((s) => s.period);
   const view = useStore((s) => s.view);
+  const setView = useStore((s) => s.setView);
   const style = useStore((s) => s.style);
   const startEdit = useStore((s) => s.startEdit);
   const startNew = useStore((s) => s.startNew);
@@ -69,7 +70,7 @@ export function BudgetView({ coverLeft = 0 }: { coverLeft?: number }) {
         ) : style === "flow" ? (
           <FlowView project={project} txns={txns} periods={flowPeriods} period={period} onPickPeriod={setPeriod} width={Math.max(0, width)} height={Math.max(0, height)} coverLeft={coverLeft} highlightId={highlightId} onPick={startEdit} />
         ) : (
-          <BudgetSquare project={project} proj={proj} view={view} size={size} period={period} highlightId={highlightId} onPick={startEdit} actuals={pva} />
+          <BudgetSquare project={project} proj={proj} view={view} size={size} period={period} highlightId={highlightId} onPick={startEdit} actuals={pva} onViewChange={setView} />
         )}
       </div>
     </div>

@@ -13,8 +13,6 @@ export function Header() {
   const uncategorised = useStore((s) => s.transactions.reduce((n, t) => n + (t.categoryId === null ? 1 : 0), 0));
   const style = useStore((s) => s.style);
   const setStyle = useStore((s) => s.setStyle);
-  const view = useStore((s) => s.view);
-  const setView = useStore((s) => s.setView);
   return (
     <header className="h-14 shrink-0 flex items-center gap-3 px-6 pt-2 relative z-20 [&>*+*]:ml-1">
       <div className="flex items-center gap-2 pr-2">
@@ -27,7 +25,6 @@ export function Header() {
       <ProjectMenu />
       {/* Anchored left so the switches sit in the same spot whichever view is up. */}
       {!comparing && <Segmented size="sm" value={style} onChange={setStyle} options={[{ value: "flow", label: "Flow" }, { value: "square", label: "Square" }]} />}
-      {(style === "square" || comparing) && <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }, { value: "both", label: "Both" }]} />}
       <div className="flex-1" />
       <Button variant={section === "actuals" ? "primary" : "default"} onClick={() => setSection(section === "actuals" ? "plan" : "actuals")} data-testid="toggle-actuals">
         <Receipt size={16} />
