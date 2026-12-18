@@ -9,8 +9,8 @@ import { Button, IconButton, MoneyInput, cx } from "./ui";
 
 interface Part { id: string; value: number; hue: number }
 
-/** One bar cut into its streams, first stream on top like the flow, all in the flow's tones. The bar's height is
- *  log-scaled; inside it each stream takes its plain share. */
+/** One bar cut into its streams, first stream on top like the flow, all in the flow's tones. Each stream takes its
+ *  plain share of the bar. */
 function Stack({ id, x, top, w, h, rx, parts }: { id: string; x: number; top: number; w: number; h: number; rx: number; parts: Part[] }) {
   if (h <= 0 || parts.length === 0) return null;
   const total = parts.reduce((a, b) => a + b.value, 0);
@@ -105,15 +105,14 @@ export function Timeline() {
   const code = project.currency;
   const balance = rw?.points.find((p) => p.period === shownPeriod)?.balance;
 
-  // Log scale, as in the flow: a month's total height is log2(1 + amount / base), and its segments share that
-  // height in proportion. The tallest income and the tallest spending split the chart at the middle line.
-  const maxIn = Math.max(0, ...cols.map((c) => c.proj.income));
-  const maxOut = Math.max(0, ...cols.map((c) => c.proj.expense));
-  const base = Math.max(1, maxIn, maxOut) / 150;
-  const lg = (v: number) => (v > 0 ? Math.log2(1 + v / base) : 0);
-  // One scale for both bars, so income and spending stand side by side on the same footing.
-  const top = lg(Math.max(maxIn, maxOut));
-  const hOf = (v: number) => (top > 0 ? CHART_H * (lg(v) / top) : 0);
+  // Linear scale, one for both bars, so heights compare honestly. The top sits a little above the typical month,
+  // so one huge month (a bonus, a big one-off) does not flatten all the others; bars past it are cut with a break.
+  const amounts = cols.flatMap((c) => [c.proj.income, c.proj.expense]).filter((v) => v > 0).sort((x, y) => x - y);
+  const maxAll = amounts[amounts.length - 1] ?? 0;
+  const typical = amounts[Math.floor((amounts.length - 1) * 0.9)] ?? 0;
+  const cap = maxAll > typical * 1.6 ? typical * 1.25 : maxAll;
+  const hOf = (v: number) => (cap > 0 ? CHART_H * Math.min(1, v / cap) : 0);
+  const over = (v: number) => cap > 0 && v > cap;
   const barW = Math.max(1, (colW - PAIR_GAP) / 2);
   const baseY = TOP + CHART_H;
   const x0 = (i: number) => i * (colW + GAP);
@@ -200,7 +199,10 @@ export function Timeline() {
                   <Stack id={`in-${p}`} x={x} top={yUp} w={barW} h={inH} rx={rx} parts={makeup.get(p)?.inc ?? []} />
                   <Stack id={`out-${p}`} x={xOut} top={yDn} w={barW} h={outH} rx={rx} parts={makeup.get(p)?.exp ?? []} />
                 </g>
-                {deficit && <rect x={xOut} y={yDn - 4.5} width={barW} height={2.5} rx={1.25} fill="var(--neg)" opacity={0.7} />}
+                {deficit && !over(proj.expense) && <rect x={xOut} y={yDn - 4.5} width={barW} height={2.5} rx={1.25} fill="var(--neg)" opacity={0.7} />}
+                {/* Past the top of the scale: a break across the bar says it runs on. */}
+                {over(proj.income) && <path d={`M${x - 1},${TOP + 7} l${barW + 2},-3 v3 l${-barW - 2},3 z`} fill="var(--bg)" />}
+                {over(proj.expense) && <path d={`M${xOut - 1},${TOP + 7} l${barW + 2},-3 v3 l${-barW - 2},3 z`} fill="var(--bg)" />}
                 {runsOut && <rect x={x - 1} y={TOP - 3} width={colW + 2} height={CHART_H + 6} rx={6} fill="none" stroke="var(--neg)" strokeWidth={1.5} strokeDasharray="3 3" />}
                 {(showYear || showMonths) && (
                   <text x={x + colW / 2} y={TOP + CHART_H + 14} textAnchor="middle" fontSize={10} fontWeight={showYear || selected ? 600 : 400}
