@@ -417,20 +417,24 @@ export function useProject(id: string | null): Project | null {
   return useMemo(() => projects.find((p) => p.id === id) ?? null, [projects, id]);
 }
 
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
+/** The value, settled for `ms` while it is being typed. When `key` changes (a different draft opens) the new
+ *  value is taken at once: a stale value from before would make the edited item vanish for a moment. */
+function useDebounced<T>(value: T, ms: number, key: string = ""): T {
+  const [s, setS] = useState({ v: value, key });
+  const fresh = s.key !== key;
+  if (fresh) setS({ v: value, key });
   useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
+    const t = setTimeout(() => setS((cur) => (cur.key === key ? { v: value, key } : cur)), ms);
     return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
+  }, [value, ms, key]);
+  return fresh ? value : s.v;
 }
 
 /** The active project with the in-progress item draft applied, so the picture is live. */
 export function useEffectiveProject(): Project | null {
   const project = useActiveProject();
   const draft = useStore((s) => s.draft);
-  const amountText = useDebounced(draft?.amountText ?? "", 150);
+  const amountText = useDebounced(draft?.amountText ?? "", 150, draft ? draft.id ?? "new" : "none");
   return useMemo(() => {
     if (!project) return null;
     if (!draft) return project;
@@ -449,7 +453,7 @@ export function useEffectiveTransactions(): Transaction[] {
   const txns = useStore((s) => s.transactions);
   const d = useStore((s) => s.txnDraft);
   const project = useActiveProject();
-  const amountText = useDebounced(d?.amountText ?? "", 150);
+  const amountText = useDebounced(d?.amountText ?? "", 150, d ? d.id ?? "new" : "none");
   return useMemo(() => {
     if (!d || !project) return txns;
     const t = previewTxn({ ...d, amountText }, project.id, project.currency);
