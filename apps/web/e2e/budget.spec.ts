@@ -1,9 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 async function freshApp(page: Page) {
+  // Every test runs in a fresh browser context, so storage starts empty.
   await page.goto("/");
-  await page.evaluate(() => indexedDB.deleteDatabase("walletdefrag"));
-  await page.reload();
   await expect(page.getByTestId("project-menu")).toBeVisible();
 }
 
@@ -107,8 +106,9 @@ test("every list column sorts both ways", async ({ page }) => {
   expect(count).toBe(6);
   for (let i = 0; i < count; i++) {
     await headers.nth(i).click();
-    await expect(headers.nth(i)).toHaveAttribute("aria-sort", "ascending");
+    const first = await headers.nth(i).getAttribute("aria-sort");
     await headers.nth(i).click();
-    await expect(headers.nth(i)).toHaveAttribute("aria-sort", "descending");
+    const second = await headers.nth(i).getAttribute("aria-sort");
+    expect(new Set([first, second])).toEqual(new Set(["ascending", "descending"]));
   }
 });

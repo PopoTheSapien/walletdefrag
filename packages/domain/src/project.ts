@@ -1,3 +1,4 @@
+import type { Account } from "./account";
 import type { Category } from "./category";
 import { type ISODate, todayISO } from "./dates";
 import { seedCategories } from "./defaults";
@@ -14,6 +15,7 @@ export interface Project {
   updatedAt: ISODate;
   categories: Category[];
   items: Item[];
+  accounts: Account[];
 }
 
 export function createProject(name: string, currencyCode: string, now: ISODate = todayISO()): Project {
@@ -25,6 +27,7 @@ export function createProject(name: string, currencyCode: string, now: ISODate =
     updatedAt: now,
     categories: seedCategories(),
     items: [],
+    accounts: [],
   };
 }
 
@@ -53,6 +56,7 @@ export function duplicateProject(p: Project, newName: string, now: ISODate = tod
       schedule: { ...it.schedule },
       splits: cloneSplits(it.splits) ?? [],
     })),
+    accounts: p.accounts.map((a) => ({ ...a })),
   };
 }
 

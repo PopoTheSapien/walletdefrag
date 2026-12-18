@@ -13,8 +13,8 @@ export function ItemsPanel() {
   const count = project?.items.length ?? 0;
   return (
     <div className="h-full flex flex-col">
-      <div className="px-4 pt-4 pb-3 shrink-0">
-        <Segmented
+      <div className="px-4 pt-1 pb-3 shrink-0">
+        <Segmented size="sm"
           value={panel}
           onChange={(p) => { if (p === "form") { if (draft) setPanel("form"); else startNew(); } else setPanel("items"); }}
           options={[

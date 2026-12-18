@@ -1,14 +1,14 @@
 import { useMemo, useRef } from "react";
 import { Plus } from "lucide-react";
-import { type PeriodProjection, periodLabel, projectPeriod } from "@walletdefrag/domain";
+import { type PeriodActuals, type PeriodProjection, periodLabel, planVsActual } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { useSize } from "../lib/useSize";
 import { DRAFT_ID } from "../store/draft";
-import { useEffectiveProject, useStore } from "../store/useStore";
+import { useEffectiveProject, useEffectiveTransactions, useStore } from "../store/useStore";
 import { Button, Segmented, cx } from "./ui";
 import { BudgetSquare } from "./BudgetSquare";
 
-export function Summary({ proj, code, compact }: { proj: PeriodProjection; code: string; compact?: boolean }) {
+export function Summary({ proj, code, compact, actual }: { proj: PeriodProjection; code: string; compact?: boolean; actual?: PeriodActuals | null }) {
   const short = proj.surplus < 0;
   const Stat = ({ label, value, tone }: { label: string; value: number; tone?: "pos" | "neg" }) => (
     <div className="flex flex-col items-end">
@@ -17,10 +17,18 @@ export function Summary({ proj, code, compact }: { proj: PeriodProjection; code:
     </div>
   );
   return (
-    <div className={cx("flex", compact ? "gap-4" : "gap-6")} data-testid="summary">
-      <Stat label="In" value={proj.income} />
-      <Stat label="Out" value={proj.expense} />
-      <Stat label={short ? "Short" : "Free"} value={Math.abs(proj.surplus)} tone={short ? "neg" : "pos"} />
+    <div className="flex flex-col items-end gap-1">
+      <div className={cx("flex", compact ? "gap-4" : "gap-6")} data-testid="summary">
+        <Stat label="In" value={proj.income} />
+        <Stat label="Out" value={proj.expense} />
+        <Stat label={short ? "Short" : "Free"} value={Math.abs(proj.surplus)} tone={short ? "neg" : "pos"} />
+      </div>
+      {actual && actual.count > 0 && (
+        <p className="text-xs text-muted tnum" data-testid="summary-actual">
+          So far: in {fmtMoney(actual.income, code, { compact: true })} · out {fmtMoney(actual.expense, code, { compact: true })}
+          {actual.expense > proj.expense && proj.expense > 0 && <span className="text-neg"> · over plan</span>}
+        </p>
+      )}
     </div>
   );
 }
@@ -37,8 +45,10 @@ export function BudgetView() {
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(ref);
   const size = Math.max(0, Math.min(width, height));
-  const proj = useMemo(() => (project ? projectPeriod(project, period) : null), [project, period]);
-  if (!project || !proj) return null;
+  const txns = useEffectiveTransactions();
+  const pva = useMemo(() => (project ? planVsActual(project, txns, period) : null), [project, txns, period]);
+  const proj = pva?.plan ?? null;
+  if (!project || !proj || !pva) return null;
   const empty = view === "expense" ? proj.expense === 0 && proj.income === 0 : proj.income === 0;
   const highlightId = draft ? draft.id ?? DRAFT_ID : hoverItemId;
 
@@ -49,7 +59,7 @@ export function BudgetView() {
           <h1 className="text-xl font-semibold tracking-tight" data-testid="period-title">{periodLabel(period, LOCALE, "long")}</h1>
           <p className="text-sm text-muted">{project.name}</p>
         </div>
-        <Summary proj={proj} code={project.currency} />
+        <Summary proj={proj} code={project.currency} actual={pva.actual} />
       </div>
       <div className="flex items-center justify-between">
         <Segmented size="sm" value={view} onChange={setView} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Income" }]} />
@@ -64,7 +74,7 @@ export function BudgetView() {
             </div>
           </div>
         ) : (
-          <BudgetSquare project={project} proj={proj} view={view} size={size} highlightId={highlightId} onPick={startEdit} />
+          <BudgetSquare project={project} proj={proj} view={view} size={size} highlightId={highlightId} onPick={startEdit} actuals={pva} />
         )}
       </div>
     </div>

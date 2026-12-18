@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { Copy } from "lucide-react";
-import { compareProjects, periodLabel, projectPeriod, sortBy, toggleSort, type CompareRow, type PeriodProjection, type Project, type SortSpec } from "@walletdefrag/domain";
+import { compareProjects, periodLabel, planVsActual, projectPeriod, sortBy, toggleSort, type CompareRow, type PeriodProjection, type PlanVsActual, type Project, type SortSpec } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { useSize } from "../lib/useSize";
 import { DRAFT_ID } from "../store/draft";
-import { useEffectiveProject, useProject, useStore } from "../store/useStore";
+import { useEffectiveProject, useEffectiveTransactions, useProject, useStore } from "../store/useStore";
 import { Segmented, Select, SortHeader, cx } from "./ui";
 import { BudgetSquare } from "./BudgetSquare";
 import { Summary } from "./BudgetView";
@@ -27,7 +27,9 @@ export function CompareView() {
   const [sort, setSort] = useState<SortSpec<Col>>({ key: "delta", dir: "desc" });
   const ref = useRef<HTMLDivElement>(null);
   const { width, height } = useSize(ref);
-  const pa = useMemo(() => (a ? projectPeriod(a, period) : null), [a, period]);
+  const txns = useEffectiveTransactions();
+  const pvaA = useMemo(() => (a ? planVsActual(a, txns, period) : null), [a, txns, period]);
+  const pa = pvaA?.plan ?? null;
   const pb = useMemo(() => (b ? projectPeriod(b, period) : null), [b, period]);
   const cmp = useMemo(() => (a && b ? compareProjects(a, b, period) : null), [a, b, period]);
   if (!a || !pa) return null;
@@ -61,7 +63,7 @@ export function CompareView() {
       </div>
       {b && b.currency !== a.currency && <p className="text-xs text-neg">These budgets use different currencies ({a.currency} and {b.currency}); figures are shown as they are, not converted.</p>}
       <div ref={ref} className="flex-1 min-h-0 grid grid-cols-2 gap-8">
-        <Column project={a} proj={pa} size={pa ? sizeFor(pa) : 0} box={box} view={view} highlightId={draft ? draft.id ?? DRAFT_ID : null} onPick={startEdit} />
+        <Column project={a} proj={pa} size={pa ? sizeFor(pa) : 0} box={box} view={view} highlightId={draft ? draft.id ?? DRAFT_ID : null} onPick={startEdit} actuals={pvaA} />
         {b && pb ? (
           <Column project={b} proj={pb} size={sizeFor(pb)} box={box} view={view} />
         ) : (
@@ -113,19 +115,19 @@ function TotalRow({ label, d, code, invert }: { label: string; d: { a: number; b
   );
 }
 
-function Column({ project, proj, size, box, view, highlightId, onPick }: {
-  project: Project; proj: PeriodProjection; size: number; box: number; view: "income" | "expense"; highlightId?: string | null; onPick?: (id: string) => void;
+function Column({ project, proj, size, box, view, highlightId, onPick, actuals }: {
+  project: Project; proj: PeriodProjection; size: number; box: number; view: "income" | "expense"; highlightId?: string | null; onPick?: (id: string) => void; actuals?: PlanVsActual | null;
 }) {
   return (
     <div className="flex flex-col gap-3 min-h-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><p className="font-medium truncate">{project.name}</p><p className="text-xs text-muted tracking-wider">{project.currency}</p></div>
-        <Summary proj={proj} code={project.currency} compact />
+        <Summary proj={proj} code={project.currency} compact actual={actuals?.actual} />
       </div>
       <div className="flex-1 min-h-0 grid place-items-center">
         <div className="grid place-items-center" style={{ width: box, height: box }}>
           {size > 8 && (proj.income > 0 || proj.expense > 0) ? (
-            <BudgetSquare project={project} proj={proj} view={view} size={size} highlightId={highlightId} onPick={onPick} />
+            <BudgetSquare project={project} proj={proj} view={view} size={size} highlightId={highlightId} onPick={onPick} actuals={actuals} />
           ) : (
             <div className="text-xs text-muted">Nothing this month</div>
           )}

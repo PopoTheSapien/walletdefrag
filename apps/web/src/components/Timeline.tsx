@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { addPeriods, defaultHorizon, monthLabel, periodLabel, periodOf, periodParts, periodRange, projectPeriod, todayISO } from "@walletdefrag/domain";
+import { actualsForPeriod, addPeriods, defaultHorizon, monthLabel, periodLabel, periodOf, periodParts, periodRange, projectPeriod, todayISO } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { useSize } from "../lib/useSize";
 import { useEffectiveProject, useStore } from "../store/useStore";
@@ -20,6 +20,8 @@ export function Timeline() {
   const horizon = useMemo(() => (project ? defaultHorizon(project, today) : { from: addPeriods(now, -3), to: addPeriods(now, 24) }), [project, today, now]);
   const periods = useMemo(() => periodRange(horizon.from, horizon.to), [horizon]);
   const projs = useMemo(() => (project ? periods.map((p) => projectPeriod(project, p)) : []), [project, periods]);
+  const txns = useStore((s) => s.transactions);
+  const actualNet = useMemo(() => periods.map((p) => { const a = actualsForPeriod(txns, p); return a.count > 0 ? a.net : null; }), [txns, periods]);
   const ref = useRef<HTMLDivElement>(null);
   const { width } = useSize(ref);
   if (!project) return null;
@@ -27,7 +29,7 @@ export function Timeline() {
   const n = periods.length;
   const step = n > 1 ? (width - PAD * 2) / (n - 1) : 0;
   const xOf = (i: number) => PAD + i * step;
-  const maxAbs = Math.max(1, ...projs.map((p) => Math.abs(p.surplus)));
+  const maxAbs = Math.max(1, ...projs.map((p) => Math.abs(p.surplus)), ...actualNet.map((v) => Math.abs(v ?? 0)));
   const mid = H / 2 - 2, amp = H / 2 - 16;
   const yOf = (v: number) => mid - (v / maxAbs) * amp;
   const poly = (pick: (v: number) => number) => `M${xOf(0)},${mid} ` + projs.map((p, i) => `L${xOf(i)},${yOf(pick(p.surplus))}`).join(" ") + ` L${xOf(n - 1)},${mid} Z`;
@@ -66,6 +68,7 @@ export function Timeline() {
             <path d={poly((v) => Math.min(0, v))} fill="var(--neg)" opacity={0.3} />
             <line x1={PAD} x2={width - PAD} y1={mid} y2={mid} stroke="var(--border)" />
             <polyline points={line} fill="none" stroke="var(--muted)" strokeWidth={1.25} strokeLinejoin="round" />
+            {actualNet.map((v, i) => v === null ? null : <circle key={periods[i]} cx={xOf(i)} cy={yOf(v)} r={3} fill="var(--ink)" stroke="var(--surface)" strokeWidth={1.5} data-testid="actual-dot" />)}
             {todayIdx >= 0 && <line x1={xOf(todayIdx)} x2={xOf(todayIdx)} y1={4} y2={H - 14} stroke="var(--accent)" strokeDasharray="2 3" opacity={0.7} />}
             {periods.map((p, i) => {
               const { m } = periodParts(p);
