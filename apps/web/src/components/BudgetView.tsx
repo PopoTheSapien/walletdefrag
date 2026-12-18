@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
-import { type PeriodActuals, type PeriodProjection, type Project, diffPeriods, parseMoneyInput, periodLabel, periodOf, planVsActual, runway, todayISO } from "@walletdefrag/domain";
+import { type PeriodActuals, type PeriodProjection, type Project, defaultHorizon, parseMoneyInput, periodLabel, periodOf, periodRange, planVsActual, runway, todayISO } from "@walletdefrag/domain";
 import { LOCALE, fmtMoney } from "../lib/format";
 import { useSize } from "../lib/useSize";
 import { BlockGrid } from "./BlockGrid";
@@ -84,21 +84,13 @@ export function BudgetView() {
   const size = Math.max(0, Math.min(width, height));
   const txns = useEffectiveTransactions();
   const pva = useMemo(() => (project ? planVsActual(project, txns, period) : null), [project, txns, period]);
-  // What the selected month starts with: the balance at the end of the month before, from today's starting balance.
-  const opening = useMemo(() => {
-    if (!project) return null;
-    const now = periodOf(todayISO());
-    if (period < now) return null;
-    const months = diffPeriods(now, period);
-    if (months === 0) return project.startingBalance ?? 0;
-    const rw = runway(project, project.startingBalance ?? 0, now, months);
-    return rw.points[months - 1]?.balance ?? null;
-  }, [project, period]);
+  const setPeriod = useStore((s) => s.setPeriod);
+  const flowPeriods = useMemo(() => { if (!project) return []; const h = defaultHorizon(project, todayISO()); return periodRange(h.from, h.to); }, [project]);
   const proj = pva?.plan ?? null;
   if (!project || !proj || !pva) return null;
   const empty = style === "square" && view === "income" ? proj.income === 0 : proj.expense === 0 && proj.income === 0;
   const hint = style === "grid" ? "The grid is this month's income in 100 cells. Spending claims cells in its category's colour; hollow cells are free."
-    : style === "flow" ? "Left: where the money comes from. Right: where it goes, and what is left over."
+    : style === "flow" ? "Every month side by side. Income joins from above, spending leaves from above, and what is carried forward runs along the bottom into the next month. Scroll sideways."
     : view === "expense" ? "The square is this month's income. Blocks are what goes out; the dashed block is what is left." : view === "income" ? "The square is this month's income, by source." : "Top: where the month's money comes from. Bottom: where it goes, with what is left.";
   const highlightId = draft ? draft.id ?? DRAFT_ID : hoverItemId;
 
@@ -131,7 +123,7 @@ export function BudgetView() {
         ) : style === "grid" ? (
           <BlockGrid project={project} proj={proj} actuals={pva} width={size} height={size} highlightId={highlightId} onPick={startEdit} />
         ) : style === "flow" ? (
-          <FlowView project={project} proj={proj} actuals={pva} width={Math.max(0, width - 8)} height={Math.max(0, height - 8)} highlightId={highlightId} onPick={startEdit} opening={opening} />
+          <FlowView project={project} txns={txns} periods={flowPeriods} period={period} onPickPeriod={setPeriod} width={Math.max(0, width)} height={Math.max(0, height - 4)} highlightId={highlightId} onPick={startEdit} />
         ) : (
           <BudgetSquare project={project} proj={proj} view={view} size={size} highlightId={highlightId} onPick={startEdit} actuals={pva} />
         )}
