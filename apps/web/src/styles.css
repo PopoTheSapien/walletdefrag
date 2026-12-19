@@ -114,6 +114,7 @@ input { font: inherit; color: inherit; }
 .dock-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--glass-line); }
 
 .menu { border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-glass-2); backdrop-filter: blur(24px) saturate(1.3); -webkit-backdrop-filter: blur(24px) saturate(1.3); box-shadow: var(--shadow); padding: 4px; }
+.menu-solid { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .menu-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border-radius: calc(var(--radius) - 3px); font-size: 14px; color: var(--ink); }
 .menu-item:hover, .menu-item.is-hl { background: color-mix(in oklab, var(--surface-2) 70%, transparent); }
 .menu-item.is-active { color: var(--accent); }

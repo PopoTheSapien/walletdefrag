@@ -5,6 +5,7 @@ import { withPalette,
   createProject as mkProject, duplicateProject as dupProject, learnRules, newId, periodOf, suggestCategory, todayISO, touch, txnHash, INCOME_HUES, EXPENSE_HUES,
 } from "@walletdefrag/domain";
 import { db } from "./db";
+import { removeProject, removeTxn, saveProject, saveTxns } from "./local";
 import { defaultCurrency } from "../lib/format";
 import { DRAFT_CATEGORY_ID, draftFromItem, draftFromQuickAdd, draftToItem, emptyDraft, previewItem, type ItemDraft, type Problems } from "./draft";
 import { emptyTxnDraft, previewTxn, txnDraftFromTxn, txnDraftToTxn, type TxnDraft, type TxnProblems } from "./txnDraft";
@@ -46,6 +47,8 @@ interface State {
   lastImport: { added: number; duplicates: number; categorised: number } | null;
 
   load: () => Promise<void>;
+  /** Re-read everything from this browser's database, after sync has brought in changes. */
+  reload: () => Promise<void>;
   createProject: (name: string, currencyCode: string) => string;
   duplicateProject: (id: string, name: string) => string;
   renameProject: (id: string, name: string) => void;
@@ -89,7 +92,7 @@ interface State {
   importRows: (rows: ImportedRow[], accountId: string) => { added: number; categorised: number };
 }
 
-function persist(p: Project): void { void db.projects.put(p); }
+function persist(p: Project): void { void saveProject(p); }
 function setting(key: string, value: unknown): void { void db.settings.put({ key, value }); }
 
 function migrate(p: Project): Project {
@@ -178,6 +181,29 @@ export const useStore = create<State>()((set, get) => {
       return loading;
     },
 
+    reload: async () => {
+      let projects = (await db.projects.toArray()).map(migrate);
+      if (projects.length === 0) {
+        const p = mkProject("My budget", defaultCurrency());
+        await db.projects.put(p);
+        projects = [p];
+      }
+      projects.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const cur = get().activeId;
+      const activeId = projects.find((p) => p.id === cur)?.id ?? projects[0]!.id;
+      const transactions = await loadTransactions(activeId);
+      const s = get();
+      // An item or transaction being edited that another device deleted closes its editor.
+      const gone = (s.editingId && !projects.find((p) => p.id === activeId)?.items.some((i) => i.id === s.editingId))
+        || (s.editingTxnId && !transactions.some((t) => t.id === s.editingTxnId));
+      set({
+        projects, activeId, transactions,
+        compareId: projects.some((p) => p.id === s.compareId) ? s.compareId : null,
+        ...(activeId !== cur || gone ? { draft: null, quick: false, editingId: null, panel: "items" as const, txnDraft: null, editingTxnId: null } : {}),
+      });
+      if (activeId !== cur) setting("activeId", activeId);
+    },
+
     createProject: (name, currencyCode) => {
       const p = mkProject(name.trim() || "Untitled budget", currencyCode);
       set((s) => ({ projects: [...s.projects, p], activeId: p.id, transactions: [], draft: null, editingId: null, panel: "items", txnDraft: null, editingTxnId: null }));
@@ -194,7 +220,7 @@ export const useStore = create<State>()((set, get) => {
       persist(p);
       // Actuals are the same reality for a what-if: copy them across.
       void db.transactions.where("projectId").equals(id).toArray().then((rows) =>
-        db.transactions.bulkPut(rows.map((t) => ({ ...t, id: newId(), projectId: p.id }))),
+        saveTxns(rows.map((t) => ({ ...t, id: newId(), projectId: p.id }))),
       );
       return p.id;
     },
@@ -207,8 +233,7 @@ export const useStore = create<State>()((set, get) => {
       const rest = projects.filter((p) => p.id !== id);
       const nextActive = activeId === id ? rest[0]!.id : activeId;
       set({ projects: rest, activeId: nextActive, compareId: compareId === id ? null : compareId, draft: null, editingId: null, panel: "items", txnDraft: null, editingTxnId: null });
-      void db.projects.delete(id);
-      void db.transactions.where("projectId").equals(id).delete();
+      void removeProject(id);
       setting("activeId", nextActive);
       if (activeId === id && nextActive) void loadTransactions(nextActive).then((transactions) => set({ transactions }));
     },
@@ -361,13 +386,13 @@ export const useStore = create<State>()((set, get) => {
         transactions: [txn, ...s.transactions.filter((t) => t.id !== txn.id)],
         txnDraft: null, editingTxnId: null, actualsPanel: "list",
       }));
-      void db.transactions.put(txn);
+      void saveTxns([txn]);
       return { ok: true, problems: {} };
     },
 
     deleteTxn: (id) => {
       set((s) => ({ transactions: s.transactions.filter((t) => t.id !== id), ...(s.editingTxnId === id ? { txnDraft: null, editingTxnId: null, actualsPanel: "list" as const } : {}) }));
-      void db.transactions.delete(id);
+      void removeTxn(id);
     },
 
     setTxnCategory: (id, categoryId, itemId = null) => {
@@ -379,7 +404,7 @@ export const useStore = create<State>()((set, get) => {
           return updated;
         }),
       }));
-      if (updated) void db.transactions.put(updated);
+      if (updated) void saveTxns([updated]);
     },
 
     importRows: (rows, accountId) => {
@@ -400,7 +425,7 @@ export const useStore = create<State>()((set, get) => {
         return t;
       });
       set((s) => ({ transactions: [...txns, ...s.transactions].sort((a, b) => b.date.localeCompare(a.date) || a.payee.localeCompare(b.payee)), actualsPanel: "list" }));
-      void db.transactions.bulkPut(txns);
+      void saveTxns(txns);
       return { added: txns.length, categorised };
     },
   };

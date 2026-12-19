@@ -50,7 +50,7 @@ describe("projection", () => {
     expect(h).toEqual({ from: "2026-06", to: "2029-06" });
     // Nothing before this month unless something happens there.
     const { p: p2, add: add2 } = mk();
-    add2({ kind: "expense", name: "Rent", categoryId: cat(p2, "Housing"), amount: 100, schedule: { frequency: "monthly", start: "2027-02-01" } });
+    add2({ kind: "expense", name: "Rent", categoryId: cat(p2, "Housing"), amount: 100, schedule: { frequency: "monthly", start: "2027-02-01", end: null } });
     expect(defaultHorizon(p2, "2026-12-18")).toEqual({ from: "2026-12", to: "2028-12" });
     expect(defaultHorizon(p2, "2026-12-18", ["2026-09-03"]).from).toBe("2026-09");
     const r = projectRange(p, "2026-06", "2026-08");

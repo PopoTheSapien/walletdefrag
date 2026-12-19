@@ -38,18 +38,21 @@
 
 ## Running it yourself
 
-You need Node 26 and pnpm.
+You need Node 26 and pnpm. Sign-in and sync also need PostgreSQL. Without them, the app works fully on its own in the browser.
 
 ```sh
 pnpm install
-pnpm dev          # the web app at http://localhost:5173
-pnpm test         # unit tests
+createdb walletdefrag
+pnpm --filter @walletdefrag/api dev   # the sync API at http://localhost:8787 (sign-in codes are printed here)
+pnpm dev                              # the web app at http://localhost:5173
+pnpm test                             # unit tests (the API's need a walletdefrag_test database)
 pnpm typecheck
 ```
 
 | Folder | What's in it |
 | --- | --- |
 | `packages/domain` | Money in minor units, schedules, projections, compare and colour logic. Plain TypeScript, unit-tested. |
-| `apps/web` | The React and Vite front end. It's local-first: data lives in IndexedDB. |
+| `apps/web` | The React and Vite front end. It's local-first: data lives in IndexedDB and syncs when you sign in. |
+| `apps/api` | Hono, Drizzle and PostgreSQL. Sign-in with password plus an emailed code, attempt limits per account and per address, last-write-wins sync, and server-sorted lists. |
 
 Every push to `main` builds the app and publishes it to GitHub Pages ([workflow](.github/workflows/pages.yml)).

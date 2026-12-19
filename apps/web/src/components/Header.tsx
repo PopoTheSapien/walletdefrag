@@ -3,6 +3,7 @@ import { APP_NAME, useStore } from "../store/useStore";
 import { Button, Segmented } from "./ui";
 import { ProjectMenu } from "./ProjectMenu";
 import { Mark } from "./Mark";
+import { AccountMenu } from "./AccountMenu";
 
 
 export function Header() {
@@ -39,6 +40,7 @@ export function Header() {
           {comparing ? <X size={15} /> : <GitCompareArrows size={15} />}
           {comparing ? "Exit compare" : "Compare"}
         </button>
+        <AccountMenu />
       </div>
     </header>
   );

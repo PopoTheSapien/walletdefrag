@@ -103,8 +103,10 @@ export function Segmented<T extends string>({ options, value, onChange, size = "
 
 /* ---------- Popover ---------- */
 
-export function Popover({ open, onClose, trigger, children, align = "start", width, className }: {
+export function Popover({ open, onClose, trigger, children, align = "start", width, className, solid }: {
   open: boolean; onClose: () => void; trigger: ReactNode; children: ReactNode; align?: "start" | "end"; width?: number | string; className?: string;
+  /** An opaque panel, for forms: nothing behind shows through the fields. */
+  solid?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -119,7 +121,7 @@ export function Popover({ open, onClose, trigger, children, align = "start", wid
     <div ref={ref} className={cx("relative", className)}>
       {trigger}
       {open && (
-        <div className={cx("menu absolute z-30 mt-1", align === "end" ? "right-0" : "left-0")} style={{ width: width ?? "100%", minWidth: 180 }}>
+        <div className={cx("menu absolute z-30 mt-1", solid && "menu-solid", align === "end" ? "right-0" : "left-0")} style={{ width: width ?? "100%", minWidth: 180 }}>
           {children}
         </div>
       )}
